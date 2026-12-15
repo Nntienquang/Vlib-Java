@@ -67,6 +67,13 @@
                   <td>
                     <c:if test="${u.username != user.username}">
                       <div class="row" style="gap:2px;justify-content:flex-end">
+                        <c:if test="${u.role != 'READER'}">
+                          <button class="btn btn-ghost btn-icon btn-sm" type="button" title="Sửa họ tên" aria-label="Sửa họ tên ${fn:escapeXml(u.username)}"
+                                  data-edit-user="${u.id}" data-username="<c:out value='${u.username}'/>" data-name="<c:out value='${u.fullName}'/>"><i data-lucide="pencil"></i></button>
+                        </c:if>
+                        <c:if test="${u.role == 'READER'}">
+                          <a class="btn btn-ghost btn-icon btn-sm" href="${ctx}/admin/readers/${u.readerId}" title="Sửa ở trang Độc giả" aria-label="Mở hồ sơ độc giả ${fn:escapeXml(u.username)}"><i data-lucide="pencil"></i></a>
+                        </c:if>
                         <form action="${ctx}/admin/users/${u.id}/reset-password" method="post">
                           <button class="btn btn-ghost btn-icon btn-sm" type="submit" title="Đặt lại mật khẩu" aria-label="Đặt lại mật khẩu"
                                   data-confirm="Đặt lại mật khẩu cho ${fn:escapeXml(u.username)}? Mật khẩu tạm mới sẽ hiện một lần."><i data-lucide="key-round"></i></button>
@@ -75,6 +82,12 @@
                           <button class="btn btn-ghost btn-icon btn-sm" type="submit" title="${u.locked ? 'Mở khóa' : 'Khóa tài khoản'}" aria-label="${u.locked ? 'Mở khóa' : 'Khóa tài khoản'}"
                                   data-confirm="${u.locked ? 'Mở khóa' : 'Khóa'} tài khoản ${fn:escapeXml(u.username)}?"><i data-lucide="${u.locked ? 'lock-open' : 'lock'}"></i></button>
                         </form>
+                        <c:if test="${u.role != 'READER'}">
+                          <form action="${ctx}/admin/users/${u.id}/delete" method="post">
+                            <button class="btn btn-ghost btn-icon btn-sm" type="submit" title="Xóa tài khoản" aria-label="Xóa tài khoản ${fn:escapeXml(u.username)}"
+                                    data-confirm="Xóa tài khoản ${fn:escapeXml(u.username)}? Người này sẽ bị đăng xuất ngay; nhật ký thao tác cũ vẫn giữ."><i data-lucide="trash-2"></i></button>
+                          </form>
+                        </c:if>
                       </div>
                     </c:if>
                   </td>
@@ -86,7 +99,7 @@
         <c:set var="pgLabel" value="tài khoản" />
         <%@ include file="/WEB-INF/views/common/pagination.jspf" %>
       </div>
-      <p class="small muted">Tài khoản độc giả được tạo khi cấp thẻ hoặc khi độc giả tự đăng ký, nên không đổi vai trò ở đây. Hệ thống luôn giữ ít nhất một quản trị viên hoạt động.</p>
+      <p class="small muted">Tài khoản độc giả được tạo khi cấp thẻ hoặc khi độc giả tự đăng ký, nên không đổi vai trò ở đây. Muốn sửa hoặc xóa độc giả, hãy làm ở trang Độc giả (bấm bút chì). Hệ thống luôn giữ ít nhất một quản trị viên hoạt động; tài khoản bị khóa hoặc bị xóa sẽ bị đăng xuất ngay.</p>
     </div>
   </main>
 </div>
@@ -104,6 +117,28 @@
   </form>
 </dialog>
 
+<dialog class="modal" id="editUserModal">
+  <form method="post" id="editUserForm" data-validate>
+    <div class="modal-head"><h2 class="h3">Sửa tài khoản <span class="mono" id="euUsername"></span></h2><button class="btn btn-ghost btn-icon btn-sm" type="button" data-close aria-label="Đóng"><i data-lucide="x"></i></button></div>
+    <div class="modal-body stack">
+      <div class="field"><label class="label" for="euFullName">Họ và tên</label><input class="input" id="euFullName" name="fullName" maxlength="100" required></div>
+      <p class="hint">Tên đăng nhập không đổi được. Vai trò đổi ngay ở cột Vai trò.</p>
+    </div>
+    <div class="modal-foot"><button class="btn" type="button" data-close>Hủy</button><button class="btn btn-primary" type="submit">Lưu</button></div>
+  </form>
+</dialog>
+
 <%@ include file="/WEB-INF/views/common/scripts.jspf" %>
+<script>
+  document.querySelectorAll('[data-edit-user]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var d = btn.dataset;
+      document.getElementById('editUserForm').action = VLIB.ctx + '/admin/users/' + d.editUser;
+      document.getElementById('euUsername').textContent = d.username;
+      document.getElementById('euFullName').value = d.name;
+      document.getElementById('editUserModal').showModal();
+    });
+  });
+</script>
 </body>
 </html>

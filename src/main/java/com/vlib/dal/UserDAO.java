@@ -186,6 +186,40 @@ public class UserDAO extends DBContext {
         }
     }
 
+    /**
+     * Đọc lại tài khoản đang đăng nhập từ CSDL (AuthFilter gọi mỗi request).
+     * Trả về null nếu tài khoản đã bị xóa hoặc bị khóa, để đẩy người đó ra ngay.
+     */
+    public SessionUser current(String username) {
+        String sql = "SELECT username, full_name, role, reader_id, avatar_hue, status FROM users WHERE username = ?";
+        try (PreparedStatement st = connection.prepareStatement(sql)) {
+            st.setString(1, username);
+            try (ResultSet rs = st.executeQuery()) {
+                if (!rs.next() || "LOCKED".equals(rs.getString("status"))) return null;
+                long rid = rs.getLong("reader_id");
+                Long readerId = rs.wasNull() ? null : rid;
+                return new SessionUser(rs.getString("username"), rs.getString("full_name"),
+                        rs.getString("role"), readerId, rs.getInt("avatar_hue"));
+            }
+        } catch (SQLException e) {
+            throw new DataException(e);
+        }
+    }
+
+    public void updateFullName(long id, String fullName) {
+        update("UPDATE users SET full_name = ? WHERE id = ?", fullName, id);
+    }
+
+    /** Xóa tài khoản (chỉ dùng cho thủ thư / quản trị viên; mã đặt lại mật khẩu xóa theo nhờ ON DELETE CASCADE). */
+    public void delete(long id) {
+        try (PreparedStatement st = connection.prepareStatement("DELETE FROM users WHERE id = ?")) {
+            st.setLong(1, id);
+            st.executeUpdate();
+        } catch (SQLException e) {
+            throw new DataException(e);
+        }
+    }
+
     public void updateRole(long id, String role) {
         update("UPDATE users SET role = ? WHERE id = ?", role, id);
     }

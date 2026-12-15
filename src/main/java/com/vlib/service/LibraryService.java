@@ -889,6 +889,36 @@ public class LibraryService {
         }
     }
 
+    /** Sửa họ tên tài khoản thủ thư / quản trị viên (họ tên độc giả sửa ở trang Độc giả để khớp với thẻ). */
+    public synchronized UserAccount renameStaff(long id, String fullName) {
+        try (UserDAO dao = new UserDAO()) {
+            UserAccount u = dao.getById(id);
+            if (u == null) throw new IllegalStateException("Không tìm thấy tài khoản.");
+            if (SessionUser.READER.equals(u.getRole()))
+                throw new IllegalStateException("Họ tên độc giả sửa ở trang Độc giả để khớp với thẻ thư viện.");
+            dao.updateFullName(id, fullName.trim().replaceAll("\\s+", " "));
+            return dao.getById(id);
+        }
+    }
+
+    /**
+     * Xóa tài khoản thủ thư / quản trị viên. Không tự xóa mình, không xóa quản trị viên hoạt động cuối cùng.
+     * Tài khoản độc giả xóa cùng thẻ ở trang Độc giả. Nhật ký thao tác lưu tên đăng nhập nên vẫn giữ nguyên.
+     */
+    public synchronized UserAccount deleteStaff(String actorUsername, long id) {
+        try (UserDAO dao = new UserDAO()) {
+            UserAccount u = dao.getById(id);
+            if (u == null) throw new IllegalStateException("Không tìm thấy tài khoản.");
+            if (u.getUsername().equals(actorUsername)) throw new IllegalStateException("Bạn không thể tự xóa tài khoản của mình.");
+            if (SessionUser.READER.equals(u.getRole()))
+                throw new IllegalStateException("Tài khoản độc giả gắn với thẻ thư viện. Hãy xóa thẻ ở trang Độc giả.");
+            if (SessionUser.ADMIN.equals(u.getRole()) && "ACTIVE".equals(u.getStatus()) && dao.countActiveAdmins() <= 1)
+                throw new IllegalStateException("Hệ thống phải còn ít nhất một quản trị viên hoạt động.");
+            dao.delete(id);
+            return u;
+        }
+    }
+
     /** Đặt lại mật khẩu, trả về mật khẩu tạm mới. */
     public synchronized String resetUserPassword(long id) {
         String temp = randomPassword();

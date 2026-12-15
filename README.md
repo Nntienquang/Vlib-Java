@@ -169,7 +169,7 @@ Trình duyệt ──► AuthFilter (Servlet Filter) ──► DispatcherServlet
 - **Không thêm thư viện mới**: Excel đọc/ghi bằng `java.util.zip` + XML, email gửi bằng Socket SMTP, PDF in bằng trình duyệt (Lưu dưới dạng PDF).
 - **CSDL tự nâng cấp** khi chạy (`dal/SchemaDAO`). Muốn dữ liệu demo mới nhất thì chạy lại `database/vlib.sql`.
 - **Gửi email thật bằng Gmail**: xem hướng dẫn trong `src/main/resources/mail.properties`. Mặc định chỉ ghi vào Nhật ký email.
-- **Kiểm thử**: `mvn test` hoặc Eclipse Run As > JUnit Test (52 test, gồm test DAO) và `tools/qa` (141 ca HTTP + 6 ca giao diện, xem `tools/qa/README.md`).
+- **Kiểm thử**: `mvn test` hoặc Eclipse Run As > JUnit Test (52 test, gồm test DAO) và `tools/qa` (144 ca HTTP + 6 ca giao diện, xem `tools/qa/README.md`).
 
 ## 7c. Sprint 4: tác giả, nhà xuất bản, đánh giá (đã xong, đã kiểm thử)
 

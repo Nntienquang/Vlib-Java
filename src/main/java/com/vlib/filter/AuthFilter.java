@@ -39,6 +39,18 @@ public class AuthFilter implements Filter {
             response.sendRedirect(ctx + "/login?next=" + java.net.URLEncoder.encode(next, "UTF-8"));
             return;
         }
+        // Đọc lại tài khoản từ CSDL: bị khóa / bị xóa thì đăng xuất ngay; đổi vai trò, họ tên thì cập nhật phiên.
+        SessionUser fresh = reload(user);
+        if (fresh == null) {
+            session.invalidate();
+            if (api) { deny(response, 401, "Tài khoản đã bị khóa hoặc không còn tồn tại."); return; }
+            response.sendRedirect(ctx + "/login?locked=1");
+            return;
+        }
+        if (!fresh.getRole().equals(user.getRole()) || !fresh.getName().equals(user.getName())) {
+            session.setAttribute("user", fresh);
+            user = fresh;
+        }
         if (staffOnly && !user.isStaff()) {
             if (api) { deny(response, 403, "Chỉ thủ thư mới được dùng chức năng này."); return; }
             response.sendError(403);          // trang error/403.jsp (khai báo trong web.xml)
@@ -51,6 +63,15 @@ public class AuthFilter implements Filter {
             return;
         }
         chain.doFilter(req, res);
+    }
+
+    /** Lỗi CSDL tạm thời thì giữ nguyên phiên, không đẩy người dùng ra ngoài. */
+    private SessionUser reload(SessionUser user) {
+        try (com.vlib.dal.UserDAO dao = new com.vlib.dal.UserDAO()) {
+            return dao.current(user.getUsername());
+        } catch (RuntimeException e) {
+            return user;
+        }
     }
 
     private void deny(HttpServletResponse response, int status, String message) throws IOException {

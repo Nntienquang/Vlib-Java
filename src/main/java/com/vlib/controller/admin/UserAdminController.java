@@ -19,7 +19,7 @@ import com.vlib.service.LibraryService;
 
 import jakarta.servlet.http.HttpSession;
 
-/** Quản lý tài khoản người dùng. Chỉ ADMIN vào được (AuthFilter kiểm tra). US-07, 08, 09. */
+/** Quản lý tài khoản người dùng. Chỉ ADMIN vào được (AuthFilter kiểm tra). US-07, 08, 09: thêm, xem, sửa họ tên / vai trò, khóa, đặt lại mật khẩu, xóa. */
 @Controller
 @RequestMapping("/admin/users")
 public class UserAdminController {
@@ -54,6 +54,34 @@ public class UserAdminController {
         try {
             String temp = lib.createStaff(username, fullName, role);
             ra.addFlashAttribute("toast", "Đã tạo tài khoản " + username.trim() + ". Mật khẩu tạm: " + temp + " (chỉ hiện một lần, hãy gửi cho người dùng).");
+        } catch (IllegalStateException ex) {
+            return fail(ra, ex.getMessage());
+        }
+        return "redirect:/admin/users";
+    }
+
+    /** Sửa họ tên tài khoản thủ thư / quản trị viên. */
+    @PostMapping("/{id}")
+    public String rename(@PathVariable long id, @RequestParam String fullName, HttpSession session, RedirectAttributes ra) {
+        FormErrors e = new FormErrors();
+        e.required("fullName", fullName, "Họ và tên");
+        e.maxLength("fullName", fullName, 100, "Họ và tên");
+        if (e.hasAny()) return fail(ra, String.join(" ", e.getMap().values()));
+        try {
+            UserAccount u = lib.renameStaff(id, fullName);
+            ra.addFlashAttribute("toast", "Đã lưu họ tên của " + u.getUsername() + ".");
+        } catch (IllegalStateException ex) {
+            return fail(ra, ex.getMessage());
+        }
+        return "redirect:/admin/users";
+    }
+
+    /** Xóa tài khoản thủ thư / quản trị viên. */
+    @PostMapping("/{id}/delete")
+    public String delete(@PathVariable long id, HttpSession session, RedirectAttributes ra) {
+        try {
+            UserAccount u = lib.deleteStaff(actor(session), id);
+            ra.addFlashAttribute("toast", "Đã xóa tài khoản " + u.getUsername() + ".");
         } catch (IllegalStateException ex) {
             return fail(ra, ex.getMessage());
         }

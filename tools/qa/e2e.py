@@ -1184,6 +1184,56 @@ def t():
     check(Client().login("qa.thuthu", m.group(1)).url.endswith("/admin"), "Mật khẩu mới không dùng được")
     return "Mật khẩu tạm mới dùng được"
 
+@case("TC-US-04", "Người dùng", "Sửa họ tên tài khoản thủ thư", "Có qa.thuthu",
+      "Sửa họ tên thành 'QA Thủ Thư Sửa'; để trống họ tên; sửa họ tên tài khoản độc giả", "",
+      "Lưu được và người đó thấy tên mới ngay (không cần đăng nhập lại); bỏ trống và tài khoản độc giả bị từ chối")
+def t():
+    a = admin(); uid = db.val("select id from users where username='qa.thuthu'")
+    pw = re.search(r"([a-z0-9]{8})", toast(a.post(f"/admin/users/{uid}/reset-password"))[0]).group(1)
+    lib = Client(); lib.login("qa.thuthu", pw)
+    r = a.post(f"/admin/users/{uid}", {"fullName": "  QA   Thủ Thư Sửa "}); check(toast(r)[1] != "error", str(toast(r)))
+    check(db.val(f"select full_name from users where id={uid}") == "QA Thủ Thư Sửa", "Chưa lưu / chưa gộp khoảng trắng")
+    check("QA Thủ Thư Sửa" in lib.get("/admin").text, "Phiên đang mở chưa thấy tên mới")
+    r = a.post(f"/admin/users/{uid}", {"fullName": "   "}); check(toast(r)[1] == "error", "Nhận họ tên rỗng")
+    rid = db.val("select id from users where role='READER' order by id limit 1")
+    r = a.post(f"/admin/users/{rid}", {"fullName": "Đổi Tên"}); check(toast(r)[1] == "error", "Sửa được tên độc giả ở trang Người dùng")
+    return toast(r)[0]
+
+@case("TC-US-05", "Người dùng", "Khóa tài khoản đang đăng nhập thì bị đăng xuất ngay", "qa.thuthu đang đăng nhập",
+      "Admin khóa qa.thuthu; qa.thuthu bấm sang trang khác; admin mở khóa", "",
+      "Bị đưa về trang đăng nhập kèm thông báo; API trả 401; mở khóa thì đăng nhập lại được", "Cao")
+def t():
+    a = admin(); uid = db.val("select id from users where username='qa.thuthu'")
+    pw = re.search(r"([a-z0-9]{8})", toast(a.post(f"/admin/users/{uid}/reset-password"))[0]).group(1)
+    lib = Client(); lib.login("qa.thuthu", pw); check(lib.get("/admin").url.endswith("/admin"), "Không vào được /admin")
+    api = Client(); api.login("qa.thuthu", pw); api.get("/admin/circulation")
+    a.post(f"/admin/users/{uid}/toggle-lock")
+    r = lib.get("/admin/books"); check("/login" in r.url and "khóa" in r.text, f"Vẫn vào được: {r.url}")
+    r = api.api("/api/circulation/scan", {"code": "BK000101", "mode": "borrow", "readerCode": ""}); check(r.status_code == 401, f"API trả {r.status_code}")
+    a.post(f"/admin/users/{uid}/toggle-lock")
+    check(Client().login("qa.thuthu", pw).url.endswith("/admin"), "Mở khóa xong không đăng nhập được")
+    return "Đăng xuất ngay khi bị khóa; API 401; mở khóa dùng lại được"
+
+@case("TC-US-06", "Người dùng", "Xóa tài khoản thủ thư", "Có qa.thuthu và qa.xoatk",
+      "Xóa chính mình; xóa tài khoản độc giả; xóa qa.xoatk (đang đăng nhập)", "",
+      "Hai trường hợp đầu bị chặn; qa.xoatk bị xóa, bị đăng xuất, nhật ký thao tác cũ vẫn còn")
+def t():
+    a = admin()
+    me = db.val("select id from users where username='admin'")
+    r = a.post(f"/admin/users/{me}/delete"); check(toast(r)[1] == "error", "Tự xóa được chính mình")
+    rid = db.val("select id from users where role='READER' order by id limit 1")
+    r = a.post(f"/admin/users/{rid}/delete"); check(toast(r)[1] == "error", "Xóa được tài khoản độc giả ở đây")
+    r = a.post("/admin/users", {"username": "qa.xoatk", "fullName": "QA Xóa TK", "role": "LIBRARIAN"})
+    pw = re.search(r"([a-z0-9]{8})", toast(r)[0]).group(1)
+    x = Client(); x.login("qa.xoatk", pw); x.get("/admin/categories")
+    logs = int(db.val("select count(*) from audit_logs where username='qa.xoatk'"))
+    uid = db.val("select id from users where username='qa.xoatk'")
+    r = a.post(f"/admin/users/{uid}/delete"); check("Đã xóa tài khoản qa.xoatk" in (toast(r)[0] or ""), str(toast(r)))
+    check(db.val("select count(*) from users where username='qa.xoatk'") == "0", "Chưa xóa trong CSDL")
+    check("/login" in x.get("/admin").url, "Tài khoản đã xóa vẫn dùng được phiên cũ")
+    check(int(db.val("select count(*) from audit_logs where username='qa.xoatk'")) == logs, "Mất nhật ký thao tác")
+    return toast(r)[0]
+
 # ============================ TÁC GIẢ, NHÀ XUẤT BẢN, ĐÁNH GIÁ (Sprint 4) ============================
 
 @case("TC-TG-01", "Tác giả & NXB", "Thêm sách nhiều tác giả, NXB mới", "Đăng nhập admin",

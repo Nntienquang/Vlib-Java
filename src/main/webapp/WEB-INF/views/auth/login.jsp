@@ -27,6 +27,9 @@
       <c:if test="${not empty error}">
         <div class="alert alert-error" role="alert"><i data-lucide="circle-alert"></i><span><c:out value="${error}"/></span></div>
       </c:if>
+      <c:if test="${param.locked == '1'}">
+        <div class="alert alert-error" role="alert"><i data-lucide="circle-alert"></i><span>Phiên đăng nhập đã kết thúc vì tài khoản bị khóa hoặc không còn tồn tại. Hãy liên hệ quản trị viên thư viện.</span></div>
+      </c:if>
       <c:if test="${param.registered == '1'}">
         <div class="alert alert-success" role="status"><i data-lucide="circle-check"></i><span>Đăng ký thành công. Hãy đăng nhập bằng email và mật khẩu bạn vừa tạo.</span></div>
       </c:if>
