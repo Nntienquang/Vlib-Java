@@ -671,6 +671,8 @@ public class LibraryService {
     /** null nếu phiếu gia hạn được, ngược lại là lý do (quy tắc BR gia hạn). */
     public String renewError(Loan l) {
         if (l.getReturnOn() != null) return "Phiếu đã trả, không gia hạn được.";
+        if ("LOCKED".equals(l.getReader().getStatus())) return "Thẻ của " + l.getReader().getName() + " đang bị khóa, không gia hạn được.";
+        if ("EXPIRED".equals(l.getReader().getStatus())) return "Thẻ của " + l.getReader().getName() + " đã hết hạn, cần gia hạn thẻ trước.";
         if (Loan.OVERDUE.equals(l.getStatus())) return "Sách đã quá hạn, phải trả trước, không gia hạn được.";
         if (l.getRenewed() >= settings.getRenewTimes()) return "Phiếu đã gia hạn " + l.getRenewed() + " lần, tối đa " + settings.getRenewTimes() + " lần.";
         if (reservations.stream().anyMatch(r -> r.getBook().getId() == l.getBook().getId()))
@@ -878,6 +880,10 @@ public class LibraryService {
             dao.insertStaff(form, temp);
         }
         return temp;
+    }
+
+    public String passwordStamp(String username) {
+        try (UserDAO dao = new UserDAO()) { return dao.passwordStamp(username); }
     }
 
     public UserAccount userByUsername(String username) {
@@ -1265,7 +1271,11 @@ public class LibraryService {
     }
 
     public com.vlib.model.PageResult<EmailLog> pageEmails(String kind, int page, int size) {
-        try (EmailLogDAO dao = new EmailLogDAO()) { return dao.search(kind, page, size); }
+        return pageEmails(kind, page, size, true);
+    }
+
+    public com.vlib.model.PageResult<EmailLog> pageEmails(String kind, int page, int size, boolean includeReset) {
+        try (EmailLogDAO dao = new EmailLogDAO()) { return dao.search(kind, page, size, includeReset); }
     }
 
     public EmailLog email(long id) {

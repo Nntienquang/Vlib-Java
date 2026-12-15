@@ -25,8 +25,10 @@ public class SystemController {
 
     @GetMapping("/admin/emails")
     public String emails(@RequestParam(defaultValue = "") String kind, @RequestParam(required = false) Integer page,
-                         @RequestParam(required = false) Integer size, Model model) {
-        model.addAttribute("pg", lib.pageEmails(kind, PageResult.safePage(page), PageResult.safeSize(size, 20)));
+                         @RequestParam(required = false) Integer size, jakarta.servlet.http.HttpSession session, Model model) {
+        boolean admin = isAdmin(session);
+        if (!admin && "RESET".equals(kind)) kind = "";
+        model.addAttribute("pg", lib.pageEmails(kind, PageResult.safePage(page), PageResult.safeSize(size, 20), admin));
         model.addAttribute("pageBase", Paging.base("/admin/emails", "kind", kind));
         model.addAttribute("kind", kind);
         model.addAttribute("mailEnabled", lib.getMail().isEnabled());
@@ -37,9 +39,18 @@ public class SystemController {
     /** Nội dung một email, hiển thị trong khung xem trước (iframe sandbox). */
     @GetMapping(value = "/admin/emails/{id}/body", produces = "text/html;charset=UTF-8")
     @ResponseBody
-    public String body(@PathVariable long id) {
+    public org.springframework.http.ResponseEntity<String> body(@PathVariable long id, jakarta.servlet.http.HttpSession session) {
         EmailLog e = lib.email(id);
-        return e == null ? "" : e.getBody();
+        if (e == null) return org.springframework.http.ResponseEntity.notFound().build();
+        // Email đặt lại mật khẩu chứa link đổi mật khẩu: chỉ quản trị viên được mở
+        if ("RESET".equals(e.getKind()) && !isAdmin(session))
+            return org.springframework.http.ResponseEntity.status(403).body("<p>Chỉ quản trị viên được xem email đặt lại mật khẩu.</p>");
+        return org.springframework.http.ResponseEntity.ok(e.getBody());
+    }
+
+    private static boolean isAdmin(jakarta.servlet.http.HttpSession session) {
+        Object u = session.getAttribute("user");
+        return u instanceof com.vlib.model.SessionUser su && com.vlib.model.SessionUser.ADMIN.equals(su.getRole());
     }
 
     /** Chạy ngay tác vụ hằng ngày (bình thường tự chạy lúc 7:00): nhắc sắp hạn, nhắc quá hạn, hủy giữ sách quá hạn. */

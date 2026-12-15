@@ -3,10 +3,10 @@
 | Lệnh | Kiểm tra gì | Số ca |
 |---|---|---|
 | Eclipse: chuột phải `src/test/java` > Run As > JUnit Test (hoặc chuột phải dự án > Run As > Maven test) | Quy tắc nghiệp vụ (phí trễ, phân trang, kiểm tra dữ liệu, khóa đăng nhập, Excel, email) và tầng DAO trên MySQL thật (thêm/sửa/xóa, tìm kiếm, mượn/trả có transaction, đặt trước, báo mất, tác giả, nhà xuất bản, đánh giá, mã sinh viên). Test DAO tự bỏ qua nếu MySQL chưa chạy | 54 |
-| `python e2e.py` | Chức năng qua HTTP trên máy chủ thật: đăng nhập, phân quyền, CSRF, XSS, SQL Injection, sách, bản sao, độc giả, mượn/trả, phí, đặt trước, email, báo cáo, nhật ký, cài đặt, tác giả, nhà xuất bản, đánh giá, ảnh bìa, thông tin chi tiết độc giả / nhân viên, trợ lý AI | 152 |
+| `python e2e.py` | Chức năng qua HTTP trên máy chủ thật: đăng nhập, phân quyền, CSRF, XSS, SQL Injection, sách, bản sao, độc giả, mượn/trả, phí, đặt trước, email, báo cáo, nhật ký, cài đặt, tác giả, nhà xuất bản, đánh giá, ảnh bìa, thông tin chi tiết độc giả / nhân viên, phân quyền nhật ký email, phiên đăng nhập, trợ lý AI | 155 |
 | `python ui.py` | Giao diện trong trình duyệt Chromium: màn hình quét QR, form, hộp thoại thu phí, lỗi JavaScript, màn hình điện thoại | 6 |
 
-Kết quả chạy ngày 15/12/2026: 152/152 ca HTTP (3 ca AI bỏ qua khi chưa có khóa) và 6/6 ca giao diện đạt (cả khi chạy ở `/vlib` và ở gốc `/` như trên VPS), 54/54 test JUnit đạt, 27 lỗi phát hiện và đã sửa. Chi tiết trong bảng "VLib Test Case & Kết quả kiểm thử".
+Kết quả chạy ngày 15/12/2026: 155/155 ca HTTP (3 ca AI bỏ qua khi chưa có khóa) và 6/6 ca giao diện đạt (cả khi chạy ở `/vlib` và ở gốc `/` như trên VPS), 54/54 test JUnit đạt, 30 lỗi phát hiện và đã sửa. Chi tiết trong bảng "VLib Test Case & Kết quả kiểm thử".
 
 ## Chạy e2e.py và ui.py
 

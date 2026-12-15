@@ -53,17 +53,23 @@ public class EmailLogDAO extends DBContext {
     }
 
     public PageResult<EmailLog> search(String kind, int page, int size) {
+        return search(kind, page, size, true);
+    }
+
+    /** includeReset = false: bỏ email đặt lại mật khẩu (thủ thư không được xem, chỉ quản trị viên). */
+    public PageResult<EmailLog> search(String kind, int page, int size, boolean includeReset) {
         String k = kind == null ? "" : kind;
+        String hide = includeReset ? "" : " AND kind <> 'RESET'";
         try {
             long total;
-            try (PreparedStatement st = connection.prepareStatement("SELECT COUNT(*) FROM email_logs WHERE (? = '' OR kind = ?)")) {
+            try (PreparedStatement st = connection.prepareStatement("SELECT COUNT(*) FROM email_logs WHERE (? = '' OR kind = ?)" + hide)) {
                 st.setString(1, k);
                 st.setString(2, k);
                 try (ResultSet rs = st.executeQuery()) { rs.next(); total = rs.getLong(1); }
             }
             List<EmailLog> list = new ArrayList<>();
             try (PreparedStatement st = connection.prepareStatement(
-                    "SELECT * FROM email_logs WHERE (? = '' OR kind = ?) ORDER BY id DESC LIMIT ? OFFSET ?")) {
+                    "SELECT * FROM email_logs WHERE (? = '' OR kind = ?)" + hide + " ORDER BY id DESC LIMIT ? OFFSET ?")) {
                 st.setString(1, k);
                 st.setString(2, k);
                 st.setInt(3, size);

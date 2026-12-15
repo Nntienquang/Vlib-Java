@@ -21,7 +21,7 @@
           </p>
         </div>
         <div class="row">
-          <form action="${ctx}/admin/emails/test" method="post"><button class="btn" type="submit"><i data-lucide="send"></i>Gửi email thử</button></form>
+          <c:if test="${user.role == 'ADMIN'}"><form action="${ctx}/admin/emails/test" method="post"><button class="btn" type="submit"><i data-lucide="send"></i>Gửi email thử</button></form></c:if>
           <form action="${ctx}/admin/emails/run" method="post">
             <button class="btn btn-primary" type="submit" data-confirm="Chạy ngay tác vụ 7:00: nhắc sắp hạn, nhắc quá hạn, hủy giữ sách quá hạn?"><i data-lucide="play"></i>Chạy tác vụ hằng ngày</button>
           </form>
@@ -34,7 +34,7 @@
             <a href="${ctx}/admin/emails?kind=DUE_SOON" class="${kind == 'DUE_SOON' ? 'active' : ''}">Sắp hạn</a>
             <a href="${ctx}/admin/emails?kind=OVERDUE" class="${kind == 'OVERDUE' ? 'active' : ''}">Quá hạn</a>
             <a href="${ctx}/admin/emails?kind=READY" class="${kind == 'READY' ? 'active' : ''}">Sách sẵn sàng</a>
-            <a href="${ctx}/admin/emails?kind=RESET" class="${kind == 'RESET' ? 'active' : ''}">Đặt lại mật khẩu</a>
+            <c:if test="${user.role == 'ADMIN'}"><a href="${ctx}/admin/emails?kind=RESET" class="${kind == 'RESET' ? 'active' : ''}">Đặt lại mật khẩu</a></c:if>
           </div>
         </div>
         <div class="table-wrap">

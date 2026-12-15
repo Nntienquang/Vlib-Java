@@ -17,7 +17,8 @@ import jakarta.servlet.http.HttpSession;
  * Servlet Filter kiểm tra đăng nhập và phân quyền (khai báo trong web.xml).
  *  - /account/**          : cần đăng nhập
  *  - /admin/**, /api/circulation/** : chỉ Quản trị viên và Thủ thư
- *  - /admin/users/**, /admin/settings, /admin/audit : chỉ Quản trị viên (sai quyền: trang 403)
+ *  - /admin/users/**, /admin/settings, /admin/audit, /admin/emails/test : chỉ Quản trị viên (sai quyền: trang 403)
+ *  - Mỗi request đọc lại tài khoản: bị khóa / bị xóa thì đăng xuất ngay, đổi vai trò thì cập nhật phiên
  */
 public class AuthFilter implements Filter {
 
@@ -33,6 +34,10 @@ public class AuthFilter implements Filter {
         boolean api = path.startsWith("/api/");
         boolean staffOnly = path.startsWith("/admin") || path.startsWith("/api/circulation") || path.startsWith("/api/ai/");
 
+        // /books/* và /api/chat ai cũng xem được; filter chỉ kiểm tra lại phiên khi người dùng đã đăng nhập
+        boolean needLogin = path.startsWith("/admin") || path.startsWith("/account") || path.startsWith("/api/circulation")
+                || path.startsWith("/api/ai/");
+        if (user == null && !needLogin) { chain.doFilter(req, res); return; }
         if (user == null) {
             if (api) { deny(response, 401, "Phiên đăng nhập đã hết, hãy đăng nhập lại."); return; }
             String next = request.getRequestURI() + (request.getQueryString() == null ? "" : "?" + request.getQueryString());
@@ -41,6 +46,9 @@ public class AuthFilter implements Filter {
         }
         // Đọc lại tài khoản từ CSDL: bị khóa / bị xóa thì đăng xuất ngay; đổi vai trò, họ tên thì cập nhật phiên.
         SessionUser fresh = reload(user);
+        // Mật khẩu đã đổi (tự đổi ở máy khác, quên mật khẩu, quản trị viên đặt lại) thì phiên cũ hết hiệu lực
+        Object stamp = session.getAttribute(PASSWORD_STAMP);
+        if (fresh != null && stamp != null && !stamp.equals(stampOf(user.getUsername(), stamp))) fresh = null;
         if (fresh == null) {
             session.invalidate();
             if (api) { deny(response, 401, "Tài khoản đã bị khóa hoặc không còn tồn tại."); return; }
@@ -57,12 +65,24 @@ public class AuthFilter implements Filter {
             return;
         }
         // Người dùng, Cài đặt, Nhật ký thao tác chỉ dành cho Quản trị viên (tab Phân quyền trong backlog)
-        boolean adminOnly = path.startsWith("/admin/users") || path.startsWith("/admin/settings") || path.startsWith("/admin/audit");
+        boolean adminOnly = path.startsWith("/admin/users") || path.startsWith("/admin/settings") || path.startsWith("/admin/audit")
+                || path.equals("/admin/emails/test");   // gửi email thử = kiểm tra cấu hình hệ thống
         if (adminOnly && !SessionUser.ADMIN.equals(user.getRole())) {
             response.sendError(403);
             return;
         }
         chain.doFilter(req, res);
+    }
+
+    /** Tên thuộc tính phiên giữ dấu mật khẩu lúc đăng nhập (AuthController, AccountController ghi). */
+    public static final String PASSWORD_STAMP = "pwStamp";
+
+    private static Object stampOf(String username, Object fallback) {
+        try (com.vlib.dal.UserDAO dao = new com.vlib.dal.UserDAO()) {
+            return dao.passwordStamp(username);
+        } catch (RuntimeException e) {
+            return fallback;
+        }
     }
 
     /** Lỗi CSDL tạm thời thì giữ nguyên phiên, không đẩy người dùng ra ngoài. */

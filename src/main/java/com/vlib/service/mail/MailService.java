@@ -70,6 +70,10 @@ public class MailService {
                 LOG.log(Level.WARNING, "Gửi email tới " + to + " thất bại: " + e.getMessage());
             }
         }
+        // Email đặt lại mật khẩu đã gửi đi thì không lưu link thật: ai đọc được nhật ký sẽ chiếm được tài khoản.
+        // Chế độ thử (LOGGED, chưa có SMTP) vẫn giữ link để demo, và chỉ quản trị viên xem được.
+        if ("RESET".equals(kind) && !"LOGGED".equals(log.getStatus()))
+            log.setBody(html.replaceAll("token=[0-9a-fA-F]+", "token=(đã ẩn)"));
         try (EmailLogDAO dao = new EmailLogDAO()) { dao.insert(log); }
         return log;
     }

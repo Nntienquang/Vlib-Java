@@ -40,6 +40,9 @@
     <url-pattern>/account</url-pattern>
     <url-pattern>/api/circulation/*</url-pattern>
     <url-pattern>/api/ai/*</url-pattern>
+    <!-- Trang công khai: chỉ kiểm tra lại phiên của người đã đăng nhập (bị khóa, đổi mật khẩu thì đăng xuất) -->
+    <url-pattern>/books/*</url-pattern>
+    <url-pattern>/api/chat</url-pattern>
   </filter-mapping>
 
   <!-- 4. DispatcherServlet của Spring MVC -->

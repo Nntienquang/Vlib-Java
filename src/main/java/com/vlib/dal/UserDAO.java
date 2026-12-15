@@ -280,6 +280,19 @@ public class UserDAO extends DBContext {
         }
     }
 
+    /**
+     * "Dấu" mật khẩu hiện tại (16 ký tự đầu của mã băm). Lưu vào phiên lúc đăng nhập; mật khẩu đổi thì dấu đổi,
+     * AuthFilter so sánh và đăng xuất các phiên cũ. Không phải mật khẩu, không dùng để đăng nhập được.
+     */
+    public String passwordStamp(String username) {
+        try (PreparedStatement st = connection.prepareStatement("SELECT LEFT(password_hash, 16) FROM users WHERE username = ?")) {
+            st.setString(1, username);
+            try (ResultSet rs = st.executeQuery()) { return rs.next() ? rs.getString(1) : null; }
+        } catch (SQLException e) {
+            throw new DataException(e);
+        }
+    }
+
     public void updateRole(long id, String role) {
         update("UPDATE users SET role = ? WHERE id = ?", role, id);
     }

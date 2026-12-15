@@ -87,7 +87,9 @@ public class AccountController {
             model.addAttribute("errors", e.getMap());
             return "account/password";
         }
-        ra.addFlashAttribute("toast", "Đã đổi mật khẩu.");
+        // Phiên đang dùng giữ đăng nhập; các phiên khác của tài khoản này (máy khác) bị đăng xuất ở lần bấm tiếp theo
+        session.setAttribute(com.vlib.filter.AuthFilter.PASSWORD_STAMP, lib.passwordStamp(u.getUsername()));
+        ra.addFlashAttribute("toast", "Đã đổi mật khẩu. Các thiết bị khác đang đăng nhập tài khoản này sẽ bị đăng xuất.");
         return u.isStaff() ? "redirect:/admin" : "redirect:/account";
     }
 }

@@ -53,6 +53,7 @@ public class AuthController {
         if (old != null) old.invalidate();
         HttpSession session = request.getSession(true);
         session.setAttribute("user", user);
+        session.setAttribute(com.vlib.filter.AuthFilter.PASSWORD_STAMP, lib.passwordStamp(user.getUsername()));
         if (next != null && next.startsWith("/") && !next.startsWith("//")) return "redirect:" + stripContext(next, session);
         return user.isStaff() ? "redirect:/admin" : "redirect:/account";
     }

@@ -243,7 +243,7 @@ def t():
 def t():
     c = Client(); c.login("qa.dangky@st.vlib.edu.vn", "matkhau1"); c.get("/account/password")
     r = c.post("/account/password", {"oldPassword": "matkhau1", "newPassword": "matkhau2", "confirm": "matkhau2"})
-    check(toast(r)[0] == "Đã đổi mật khẩu.", str(toast(r)))
+    check((toast(r)[0] or "").startswith("Đã đổi mật khẩu."), str(toast(r)))
     check(Client().login("qa.dangky@st.vlib.edu.vn", "matkhau2").url.endswith("/account"), "Mật khẩu mới không dùng được")
     return "Đổi thành công, đăng nhập bằng matkhau2 được"
 
@@ -1566,6 +1566,52 @@ def t():
     r = c.post(f"/books/{done}/review/delete"); check("chưa có đánh giá" in msg(r), msg(r))
     check(db.val(f"select count(*) from reviews where reader_id={rid} and book_id={done}") == "0", "Còn dòng")
     return "Xóa đúng"
+
+@case("TC-SEC-10", "Bảo mật", "Thủ thư không xem được email đặt lại mật khẩu", "Có email đặt lại mật khẩu của admin trong nhật ký",
+      "Thủ thư mở Nhật ký email, lọc kind=RESET, mở nội dung email đó, bấm Gửi email thử; admin mở cùng email", "",
+      "Thủ thư không thấy dòng nào, mở nội dung bị 403, Gửi email thử bị 403; admin vẫn xem được", "Cao")
+def t():
+    c = Client(); c.get("/forgot-password"); c.post("/forgot-password", {"email": "quantri@vlib.edu.vn"})
+    eid = db.val("select id from email_logs where kind='RESET' and to_email='quantri@vlib.edu.vn' order by id desc limit 1")
+    check(eid, "Không tạo được email đặt lại mật khẩu cho admin")
+    lib = librarian()
+    page = lib.get("/admin/emails?kind=RESET").text
+    check("quantri@vlib.edu.vn" not in page and "Đặt lại mật khẩu</a>" not in page, "Thủ thư thấy email đặt lại mật khẩu")
+    r = lib.get(f"/admin/emails/{eid}/body"); check(r.status_code == 403 and "token=" not in r.text, f"Thủ thư mở được: {r.status_code}")
+    r = lib.post("/admin/emails/test"); check(r.status_code == 403, f"Thủ thư gửi được email thử: {r.status_code}")
+    r = admin().get(f"/admin/emails/{eid}/body"); check(r.status_code == 200 and "reset-password" in r.text, "Admin không xem được")
+    return "Thủ thư bị chặn ở cả danh sách, nội dung và nút gửi thử; admin xem được"
+
+@case("TC-SEC-11", "Bảo mật", "Đổi mật khẩu thì phiên ở thiết bị khác bị đăng xuất", "qa.nv1 đăng nhập ở 2 trình duyệt",
+      "Trình duyệt A đổi mật khẩu; trình duyệt B bấm sang trang khác; admin đặt lại mật khẩu khi A đang mở", "",
+      "B bị đưa về trang đăng nhập; A vẫn dùng tiếp; sau khi admin đặt lại thì A cũng bị đăng xuất", "Cao")
+def t():
+    pw = S["nv1"]; a = Client(); a.login("qa.nv1", pw); b = Client(); b.login("qa.nv1", pw)
+    check(b.get("/admin").url.endswith("/admin"), "B chưa đăng nhập được")
+    a.get("/account/password")
+    r = a.post("/account/password", {"oldPassword": pw, "newPassword": "matkhauMoi9", "confirm": "matkhauMoi9"})
+    check((toast(r)[0] or "").startswith("Đã đổi mật khẩu"), str(toast(r)))
+    check("/login" in b.get("/admin/books").url, "Phiên ở thiết bị B vẫn dùng được sau khi đổi mật khẩu")
+    check(a.get("/admin/books").url.endswith("/admin/books"), "Phiên vừa đổi mật khẩu bị đăng xuất nhầm")
+    uid = db.val("select id from users where username='qa.nv1'")
+    admin().post(f"/admin/users/{uid}/reset-password")
+    check("/login" in a.get("/admin").url, "Admin đặt lại mật khẩu mà phiên cũ vẫn dùng được")
+    return "Phiên cũ hết hiệu lực khi mật khẩu đổi; phiên đang đổi vẫn giữ"
+
+@case("TC-SEC-12", "Bảo mật", "Thẻ bị khóa thì không tự gia hạn sách được", "Độc giả mới đang mượn 1 cuốn",
+      "Thủ thư khóa thẻ; độc giả bấm Gia hạn ở trang Sách của tôi", "", "Bị từ chối, hạn trả giữ nguyên")
+def t():
+    c = librarian(); rid, code = new_reader(c, "QA Thẻ Khóa", "qa.khoa@st.vlib.edu.vn")
+    cp = free_copy(); res = checkout(c, code, [cp]); check(res.get("ok"), str(res))
+    lid = db.val(f"select id from loans where copy_code='{cp}' and return_date is null")
+    due = db.val(f"select due_date from loans where id={lid}")
+    c.post(f"/admin/readers/{rid}/toggle-lock")
+    rd = Client(); rd.login("qa.khoa@st.vlib.edu.vn", "123456"); rd.get("/account")
+    r = rd.post(f"/account/loans/{lid}/renew")
+    check(db.val(f"select due_date from loans where id={lid}") == due, "Thẻ khóa vẫn tự gia hạn được")
+    r2 = c.post(f"/admin/loans/{lid}/renew"); check(toast(r2)[1] == "error" and "khóa" in toast(r2)[0], f"Thủ thư gia hạn hộ thẻ khóa: {toast(r2)}")
+    c.post(f"/admin/readers/{rid}/toggle-lock"); give_back(c, [cp])
+    return toast(r2)[0]
 
 @case("TC-SEC-09", "Bảo mật", "Ảnh bìa xem trước ở form sửa sách không chạy mã độc", "Có sách tên chứa thẻ script (ví dụ nhập từ Excel)",
       "Mở trang sửa sách đó", "title = '<script>alert(1)</script>QA'", "Tên hiện dạng chữ ở ô nhập và ảnh bìa, không có thẻ script thật")
