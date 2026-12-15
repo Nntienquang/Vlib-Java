@@ -28,7 +28,8 @@ public class CategoryAdminController {
     }
 
     @PostMapping
-    public String create(@RequestParam String name, @RequestParam(defaultValue = "") String slug, RedirectAttributes ra) {
+    public String create(@RequestParam String name, @RequestParam(defaultValue = "") String slug,
+                         @RequestParam(defaultValue = "") String description, RedirectAttributes ra) {
         String n = name == null ? "" : name.trim();
         String s = slug.isBlank() ? LibraryService.slugify(n) : slug.trim().toLowerCase();
         FormErrors e = new FormErrors();
@@ -36,22 +37,25 @@ public class CategoryAdminController {
         if (!s.matches("[a-z0-9-]{2,30}")) e.add("slug", "Mã chủ đề 2–30 ký tự, chỉ gồm chữ thường không dấu, số và dấu gạch ngang.");
         else if (lib.categoryExists(s)) e.add("slug", "Mã " + s + " đã tồn tại.");
         if (!n.isEmpty() && lib.categoryNameExists(n, null)) e.add("name", "Đã có chủ đề tên “" + n + "”.");
+        e.maxLength("description", description, 255, "Mô tả");
         if (e.hasAny()) return fail(ra, String.join(" ", e.getMap().values()));
-        lib.addCategory(s, n);
+        lib.addCategory(s, n, description);
         ra.addFlashAttribute("toast", "Đã thêm chủ đề “" + n + "”.");
         return "redirect:/admin/categories";
     }
 
     @PostMapping("/{slug}")
-    public String rename(@PathVariable String slug, @RequestParam String name, RedirectAttributes ra) {
+    public String rename(@PathVariable String slug, @RequestParam String name,
+                         @RequestParam(defaultValue = "") String description, RedirectAttributes ra) {
         String n = name == null ? "" : name.trim();
         FormErrors e = new FormErrors();
         if (e.required("name", n, "Tên chủ đề")) e.maxLength("name", n, 100, "Tên chủ đề");
         if (!lib.categoryExists(slug)) e.add("slug", "Không tìm thấy chủ đề.");
         else if (!n.isEmpty() && lib.categoryNameExists(n, slug)) e.add("name", "Đã có chủ đề tên “" + n + "”.");
+        e.maxLength("description", description, 255, "Mô tả");
         if (e.hasAny()) return fail(ra, String.join(" ", e.getMap().values()));
-        lib.renameCategory(slug, n);
-        ra.addFlashAttribute("toast", "Đã đổi tên chủ đề thành “" + n + "”.");
+        lib.renameCategory(slug, n, description);
+        ra.addFlashAttribute("toast", "Đã lưu chủ đề “" + n + "”.");
         return "redirect:/admin/categories";
     }
 

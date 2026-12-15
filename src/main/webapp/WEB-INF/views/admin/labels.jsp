@@ -40,15 +40,16 @@
         </form>
         <div class="table-wrap" style="max-height:560px;overflow:auto">
           <table class="table">
-            <thead><tr><th><input type="checkbox" checked data-check-all aria-label="Chọn tất cả để in"></th><th>Mã bản sao</th><th>Sách</th><th>Kệ</th><th class="num">Lượt mượn</th><th>Tình trạng</th><th></th></tr></thead>
+            <thead><tr><th><input type="checkbox" checked data-check-all aria-label="Chọn tất cả để in"></th><th>Mã bản sao</th><th>Sách</th><th>Kệ</th><th>Ngày nhập</th><th class="num">Lượt mượn</th><th>Tình trạng</th><th></th></tr></thead>
             <tbody>
-              <c:if test="${empty copies}"><tr><td colspan="7" class="muted" style="text-align:center;padding:40px">Không có bản sao nào khớp bộ lọc.</td></tr></c:if>
+              <c:if test="${empty copies}"><tr><td colspan="8" class="muted" style="text-align:center;padding:40px">Không có bản sao nào khớp bộ lọc.</td></tr></c:if>
               <c:forEach items="${copies}" var="cp">
                 <tr>
                   <td><input type="checkbox" ${cp.condition == 'GOOD' || cp.condition == 'DAMAGED' ? 'checked' : 'disabled'} data-label-check="${cp.code}" aria-label="Chọn ${cp.code}"></td>
                   <td class="mono strong">${cp.code}</td>
                   <td class="small"><c:out value="${cp.book.title}"/></td>
                   <td class="mono small"><c:out value="${cp.shelf}"/></td>
+                  <td class="mono small">${cp.acquiredDate}</td>
                   <td class="num small">${cp.loanCount}</td>
                   <td>
                     <c:choose>

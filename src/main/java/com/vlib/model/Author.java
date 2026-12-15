@@ -6,6 +6,7 @@ public class Author {
     private String name;
     private String nationality;
     private String bio;
+    private Integer birthYear;  // năm sinh (Sprint 5), null nếu chưa rõ
     private int bookCount;      // số đầu sách của tác giả (tính bằng COUNT khi đọc danh sách)
 
     public long getId() { return id; }
@@ -18,4 +19,6 @@ public class Author {
     public void setBio(String bio) { this.bio = bio; }
     public int getBookCount() { return bookCount; }
     public void setBookCount(int bookCount) { this.bookCount = bookCount; }
+    public Integer getBirthYear() { return birthYear; }
+    public void setBirthYear(Integer birthYear) { this.birthYear = birthYear; }
 }

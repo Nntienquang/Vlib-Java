@@ -21,6 +21,7 @@ public class Book {
     private int borrowCount;
     private int addedOffset;      // ngày thêm vào thư viện (so với hôm nay)
     private int price;
+    private String language = "Tiếng Việt";  // ngôn ngữ (Sprint 5)
     private String coverUrl;      // tên file ảnh bìa đã tải lên (US-15), null thì dùng bìa tạo bằng CSS            // giá sách (đồng), dùng tính tiền đền khi làm mất
 
     // Giá trị tính toán, service cập nhật lại sau mỗi lần mượn/trả
@@ -76,4 +77,7 @@ public class Book {
     public void setAvailableCopies(int availableCopies) { this.availableCopies = availableCopies; }
     public int getPopularityPct() { return popularityPct; }
     public void setPopularityPct(int popularityPct) { this.popularityPct = popularityPct; }
+    public static final java.util.List<String> LANGUAGES = java.util.List.of("Tiếng Việt", "Tiếng Anh", "Tiếng Pháp", "Tiếng Nhật", "Tiếng Trung", "Khác");
+    public String getLanguage() { return language; }
+    public void setLanguage(String language) { this.language = language; }
 }

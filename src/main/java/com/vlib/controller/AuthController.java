@@ -66,6 +66,7 @@ public class AuthController {
     @GetMapping("/register")
     public String registerForm(Model model) {
         model.addAttribute("popularBooks", lib.popularBooks(6));
+        model.addAttribute("faculties", Reader.FACULTIES);
         return "auth/register";
     }
 
@@ -74,6 +75,7 @@ public class AuthController {
     public String register(@RequestParam String fullName, @RequestParam String email, @RequestParam String type,
                            @RequestParam(required = false) String phone, @RequestParam(required = false) String faculty,
                            @RequestParam(required = false) String studentCode,
+                           @RequestParam(required = false) String gender, @RequestParam(required = false) String birthDate,
                            @RequestParam String password, @RequestParam String confirm, Model model) {
         FormErrors e = new FormErrors();
         if (e.required("fullName", fullName, "Họ và tên")) e.maxLength("fullName", fullName, 100, "Họ và tên");
@@ -87,15 +89,22 @@ public class AuthController {
         if (!password.equals(confirm)) e.add("confirm", "Mật khẩu nhập lại không khớp.");
         if (!e.getMap().containsKey("email") && lib.emailExists(email.trim(), null))
             e.add("email", "Email này đã được dùng cho một thẻ khác. Hãy đăng nhập hoặc dùng email khác.");
+        Reader r = new Reader();
+        r.setType(type);
+        r.setStudentCode(studentCode == null ? "" : studentCode.trim());
+        r.setGender(gender);
+        r.setBirthDate(birthDate);
+        com.vlib.controller.admin.ReaderAdminController.profile(e, r);
+        if (!e.getMap().containsKey("studentCode") && lib.studentCodeExists(r.getStudentCode(), null))
+            e.add("studentCode", "Mã này đã có thẻ thư viện. Hãy đăng nhập hoặc liên hệ thủ thư.");
         if (e.hasAny()) {
             model.addAttribute("errors", e.getMap());
             model.addAttribute("popularBooks", lib.popularBooks(6));
+            model.addAttribute("faculties", Reader.FACULTIES);
             return "auth/register";
         }
-        Reader r = new Reader();
         r.setName(fullName.trim());
         r.setEmail(email.trim());
-        r.setType(type);
         r.setPhone(phone == null ? "" : phone.trim());
         r.setFaculty(faculty == null ? "" : faculty);
         r.setClassName("");

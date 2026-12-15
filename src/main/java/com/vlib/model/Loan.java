@@ -20,6 +20,8 @@ public class Loan {
     private int renewed;
     private long finePerDay = 2000;
     private long lostFee;         // tiền đền nếu làm mất sách
+    private String issuedBy;      // thủ thư cho mượn (Sprint 5), null với phiếu cũ
+    private String returnedBy;    // thủ thư nhận trả
     private long paid;            // tổng tiền đã thu cho phiếu này (bảng fine_payments)
 
     public String getStatus() {
@@ -83,4 +85,8 @@ public class Loan {
     public void setLostFee(long lostFee) { this.lostFee = lostFee; }
     public long getPaid() { return paid; }
     public void setPaid(long paid) { this.paid = paid; }
+    public String getIssuedBy() { return issuedBy; }
+    public void setIssuedBy(String issuedBy) { this.issuedBy = issuedBy; }
+    public String getReturnedBy() { return returnedBy; }
+    public void setReturnedBy(String returnedBy) { this.returnedBy = returnedBy; }
 }

@@ -14,13 +14,14 @@ public class CategoryDAO extends DBContext {
     /** Mỗi chủ đề là một Map {slug, name} để JSP dùng ${c.slug}, ${c.name}. */
     public List<Map<String, String>> getAll() {
         List<Map<String, String>> list = new ArrayList<>();
-        String sql = "SELECT slug, name FROM categories ORDER BY name";
+        String sql = "SELECT slug, name, description FROM categories ORDER BY name";
         try (PreparedStatement st = connection.prepareStatement(sql);
              ResultSet rs = st.executeQuery()) {
             while (rs.next()) {
                 Map<String, String> c = new LinkedHashMap<>();
                 c.put("slug", rs.getString("slug"));
                 c.put("name", rs.getString("name"));
+                c.put("description", rs.getString("description") == null ? "" : rs.getString("description"));
                 list.add(c);
             }
         } catch (SQLException e) {
@@ -32,14 +33,15 @@ public class CategoryDAO extends DBContext {
     /** Danh sách chủ đề kèm số đầu sách của từng chủ đề (dùng LEFT JOIN + GROUP BY). */
     public List<Map<String, Object>> getAllWithCount() {
         List<Map<String, Object>> list = new ArrayList<>();
-        String sql = "SELECT c.slug, c.name, COUNT(b.id) AS total FROM categories c "
-                   + "LEFT JOIN books b ON b.category = c.slug GROUP BY c.slug, c.name ORDER BY c.name";
+        String sql = "SELECT c.slug, c.name, c.description, COUNT(b.id) AS total FROM categories c "
+                   + "LEFT JOIN books b ON b.category = c.slug GROUP BY c.slug, c.name, c.description ORDER BY c.name";
         try (PreparedStatement st = connection.prepareStatement(sql);
              ResultSet rs = st.executeQuery()) {
             while (rs.next()) {
                 Map<String, Object> c = new LinkedHashMap<>();
                 c.put("slug", rs.getString("slug"));
                 c.put("name", rs.getString("name"));
+                c.put("description", rs.getString("description") == null ? "" : rs.getString("description"));
                 c.put("count", rs.getInt("total"));
                 list.add(c);
             }
@@ -79,21 +81,23 @@ public class CategoryDAO extends DBContext {
         }
     }
 
-    public void insert(String slug, String name) {
-        try (PreparedStatement st = connection.prepareStatement("INSERT INTO categories (slug, name) VALUES (?, ?)")) {
+    public void insert(String slug, String name, String description) {
+        try (PreparedStatement st = connection.prepareStatement("INSERT INTO categories (slug, name, description) VALUES (?, ?, ?)")) {
             st.setString(1, slug);
             st.setString(2, name);
+            st.setString(3, description == null || description.isBlank() ? null : description.trim());
             st.executeUpdate();
         } catch (SQLException e) {
             throw new DataException(e);
         }
     }
 
-    /** Chỉ đổi tên; mã (slug) giữ nguyên vì sách đang tham chiếu tới nó. */
-    public void update(String slug, String name) {
-        try (PreparedStatement st = connection.prepareStatement("UPDATE categories SET name = ? WHERE slug = ?")) {
+    /** Đổi tên và mô tả; mã (slug) giữ nguyên vì sách đang tham chiếu tới nó. */
+    public void update(String slug, String name, String description) {
+        try (PreparedStatement st = connection.prepareStatement("UPDATE categories SET name = ?, description = ? WHERE slug = ?")) {
             st.setString(1, name);
-            st.setString(2, slug);
+            st.setString(2, description == null || description.isBlank() ? null : description.trim());
+            st.setString(3, slug);
             st.executeUpdate();
         } catch (SQLException e) {
             throw new DataException(e);

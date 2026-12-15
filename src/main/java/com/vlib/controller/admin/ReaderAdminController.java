@@ -42,6 +42,7 @@ public class ReaderAdminController {
         model.addAttribute("counts", lib.readerCounts());
         model.addAttribute("q", q);
         model.addAttribute("status", status);
+        model.addAttribute("faculties", Reader.FACULTIES);
         return "admin/readers/list";
     }
 
@@ -70,6 +71,7 @@ public class ReaderAdminController {
         model.addAttribute("reservations", lib.reservationsOf(id));
         model.addAttribute("payments", lib.paymentsOf(id));
         model.addAttribute("canBorrow", lib.canBorrow(r));
+        model.addAttribute("faculties", Reader.FACULTIES);
         return "admin/readers/detail";
     }
 
@@ -149,11 +151,11 @@ public class ReaderAdminController {
     @GetMapping("/export")
     public ResponseEntity<byte[]> export(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "") String status) {
         XlsxWriter x = new XlsxWriter();
-        XlsxWriter.Sheet sh = x.sheet("Độc giả", List.of("Mã thẻ", "Họ tên", "Đối tượng", "Khoa", "Lớp", "Email",
-                "Điện thoại", "Ngày cấp", "Hạn thẻ", "Trạng thái", "Đang mượn", "Quá hạn"));
+        XlsxWriter.Sheet sh = x.sheet("Độc giả", List.of("Mã thẻ", "Mã SV / CB", "Họ tên", "Giới tính", "Ngày sinh",
+                "Đối tượng", "Khoa", "Lớp", "Email", "Điện thoại", "Địa chỉ", "Ngày cấp", "Hạn thẻ", "Trạng thái", "Đang mượn", "Quá hạn"));
         for (Reader r : lib.pageReaders(q, status, 1, 100_000).getItems()) {
-            sh.row(r.getCode(), r.getName(), r.getType(), r.getFaculty(), r.getClassName(), r.getEmail(), r.getPhone(),
-                    r.getJoinDate(), r.getExpiryDate(), statusLabel(r.getStatus()), r.getActiveLoans(), r.getOverdueLoans());
+            sh.row(r.getCode(), r.getStudentCode(), r.getName(), r.getGender(), r.getBirthDateText(),
+                    r.getType(), r.getFaculty(), r.getClassName(), r.getEmail(), r.getPhone(), r.getAddress(), r.getJoinDate(), r.getExpiryDate(), statusLabel(r.getStatus()), r.getActiveLoans(), r.getOverdueLoans());
         }
         return Download.xlsx("doc-gia", x);
     }
@@ -174,7 +176,18 @@ public class ReaderAdminController {
         e.maxLength("className", form.getClassName(), 30, "Lớp");
         if (form.getType() != null && !List.of("Sinh viên", "Giảng viên", "Cán bộ").contains(form.getType()))
             e.add("type", "Đối tượng không hợp lệ.");
+        profile(e, form);
         return e;
+    }
+
+    /** Kiểm tra các ô Sprint 5; dùng chung cho cấp thẻ, sửa thẻ và tự đăng ký. */
+    public static void profile(FormErrors e, Reader form) {
+        String label = "Sinh viên".equals(form.getType()) ? "Mã sinh viên" : "Mã cán bộ";
+        if ("Sinh viên".equals(form.getType())) e.required("studentCode", form.getStudentCode(), label);
+        e.code("studentCode", form.getStudentCode(), label);
+        e.gender("gender", form.getGender());
+        e.birthDate("birthDate", form.getBirthDate());
+        e.maxLength("address", form.getAddress(), 255, "Địa chỉ");
     }
 
     private static String error(RedirectAttributes ra, String msg, String to) {

@@ -89,7 +89,7 @@ public class CirculationApiController {
             @SuppressWarnings("unchecked")
             List<String> codes = (List<String>) body.get("copyCodes");
             if (codes == null || codes.isEmpty()) return fail("Chưa quét cuốn sách nào.");
-            String msg = lib.checkout(String.valueOf(body.get("readerCode")), codes);
+            String msg = lib.checkout(String.valueOf(body.get("readerCode")), codes, actor(request));
             audit.log(request, "Mượn / trả: cho mượn", msg + " Mã: " + String.join(", ", codes));
             return ok("checkout", msg);
         } catch (IllegalStateException e) {
@@ -103,7 +103,7 @@ public class CirculationApiController {
         @SuppressWarnings("unchecked")
         List<String> codes = (List<String>) body.get("copyCodes");
         if (codes == null || codes.isEmpty()) return fail("Chưa quét cuốn sách nào.");
-        Map<String, Object> r = lib.returnCopies(codes);
+        Map<String, Object> r = lib.returnCopies(codes, actor(request));
         long fine = (long) r.get("fine");
         // Phí trễ được ghi vào công nợ của độc giả; thủ thư bấm "Thu phí" ở Phiếu mượn khi nhận tiền
         String msg = "Đã nhận trả " + r.get("count") + " cuốn"
@@ -139,5 +139,12 @@ public class CirculationApiController {
         m.put("ok", false);
         m.put("message", message);
         return m;
+    }
+
+    /** Tên đăng nhập thủ thư đang thao tác, lưu vào phiếu mượn (issued_by / returned_by). */
+    private static String actor(jakarta.servlet.http.HttpServletRequest request) {
+        jakarta.servlet.http.HttpSession s = request.getSession(false);
+        Object u = s == null ? null : s.getAttribute("user");
+        return u instanceof com.vlib.model.SessionUser su ? su.getUsername() : null;
     }
 }

@@ -531,6 +531,7 @@ public class LibraryService {
     public synchronized Reader addReader(Reader form, String password) {
         if (emailExists(form.getEmail(), null))
             throw new IllegalStateException("Email " + form.getEmail() + " đã được dùng cho một thẻ khác.");
+        checkStudentCode(form.getStudentCode(), null);
         long id;
         try (ReaderDAO dao = new ReaderDAO()) { id = dao.insert(form); }
         try (UserDAO dao = new UserDAO()) { dao.insertReaderAccount(form.getEmail().trim(), password, form.getName(), id); }
@@ -596,6 +597,11 @@ public class LibraryService {
      *         SELECT ... FOR UPDATE để hai thủ thư không cho mượn trùng một cuốn.
      */
     public synchronized String checkout(String readerCode, List<String> codes) {
+        return checkout(readerCode, codes, null);
+    }
+
+    /** actor: tên đăng nhập thủ thư cho mượn, lưu vào phiếu để tra cứu ai đã xử lý. */
+    public synchronized String checkout(String readerCode, List<String> codes, String actor) {
         reload();
         Reader r = readerByCode(readerCode);
         String err = canBorrow(r);
@@ -607,7 +613,7 @@ public class LibraryService {
             if (ce != null) throw new IllegalStateException(code + ": " + ce);
         }
         try (LoanDAO dao = new LoanDAO()) {
-            dao.checkout(r.getId(), codes, settings.getLoanDays(), settings.getFinePerDay());
+            dao.checkout(r.getId(), codes, settings.getLoanDays(), settings.getFinePerDay(), actor);
         }
         reload();
         return "Đã cho " + r.getName() + " mượn " + codes.size() + " cuốn, hạn trả " + Fmt.date(dueDateFromToday()) + ".";
@@ -615,6 +621,10 @@ public class LibraryService {
 
     /** Nhận trả; phí trễ tính theo ngày hôm nay trước khi lưu. */
     public synchronized Map<String, Object> returnCopies(List<String> codes) {
+        return returnCopies(codes, null);
+    }
+
+    public synchronized Map<String, Object> returnCopies(List<String> codes, String actor) {
         reload();
         LocalDate today = LocalDate.now();
         long fine = 0;
@@ -626,7 +636,7 @@ public class LibraryService {
         }
         int n;
         List<Long> promoted;
-        try (LoanDAO dao = new LoanDAO()) { n = dao.returnCopies(codes); promoted = new ArrayList<>(dao.getPromoted()); }
+        try (LoanDAO dao = new LoanDAO()) { n = dao.returnCopies(codes, actor); promoted = new ArrayList<>(dao.getPromoted()); }
         reload();
         if (!promoted.isEmpty()) notifyReady(promoted);   // US-40: báo người đặt trước
         Map<String, Object> m = new LinkedHashMap<>();
@@ -669,8 +679,12 @@ public class LibraryService {
     }
 
     public synchronized void returnLoan(long loanId) {
+        returnLoan(loanId, null);
+    }
+
+    public synchronized void returnLoan(long loanId, String actor) {
         loans.stream().filter(l -> l.getId() == loanId).findFirst()
-                .ifPresent(l -> returnCopies(List.of(l.getCopyCode())));
+                .ifPresent(l -> returnCopies(List.of(l.getCopyCode()), actor));
     }
 
     /** null nếu độc giả được phép mượn, ngược lại trả về lý do. */
@@ -805,13 +819,13 @@ public class LibraryService {
         try (CategoryDAO dao = new CategoryDAO()) { return dao.nameExists(name, excludeSlug); }
     }
 
-    public synchronized void addCategory(String slug, String name) {
-        try (CategoryDAO dao = new CategoryDAO()) { dao.insert(slug, name); }
+    public synchronized void addCategory(String slug, String name, String description) {
+        try (CategoryDAO dao = new CategoryDAO()) { dao.insert(slug, name, description); }
         reload();
     }
 
-    public synchronized void renameCategory(String slug, String name) {
-        try (CategoryDAO dao = new CategoryDAO()) { dao.update(slug, name); }
+    public synchronized void renameCategory(String slug, String name, String description) {
+        try (CategoryDAO dao = new CategoryDAO()) { dao.update(slug, name, description); }
         reload();
     }
 
@@ -852,12 +866,22 @@ public class LibraryService {
     }
 
     /** Tạo tài khoản thủ thư / quản trị viên, trả về mật khẩu tạm để báo cho người được cấp. */
-    public synchronized String createStaff(String username, String fullName, String role) {
-        if (!SessionUser.ADMIN.equals(role) && !SessionUser.LIBRARIAN.equals(role))
+    public synchronized String createStaff(UserAccount form) {
+        if (!SessionUser.ADMIN.equals(form.getRole()) && !SessionUser.LIBRARIAN.equals(form.getRole()))
             throw new IllegalStateException("Chỉ tạo được tài khoản Thủ thư hoặc Quản trị viên ở đây. Độc giả được tạo khi cấp thẻ.");
         String temp = randomPassword();
-        try (UserDAO dao = new UserDAO()) { dao.insertStaff(username.trim(), fullName.trim(), role, temp); }
+        form.setUsername(form.getUsername().trim());
+        form.setFullName(form.getFullName().trim().replaceAll("\\s+", " "));
+        try (UserDAO dao = new UserDAO()) {
+            if (dao.emailUsed(form.getEmail().trim(), null))
+                throw new IllegalStateException("Email " + form.getEmail().trim() + " đã được dùng cho tài khoản hoặc thẻ khác.");
+            dao.insertStaff(form, temp);
+        }
         return temp;
+    }
+
+    public UserAccount userByUsername(String username) {
+        try (UserDAO dao = new UserDAO()) { return dao.getByUsername(username); }
     }
 
     /** Đổi vai trò giữa Thủ thư và Quản trị viên (tài khoản độc giả gắn với thẻ nên không đổi). */
@@ -889,14 +913,22 @@ public class LibraryService {
         }
     }
 
-    /** Sửa họ tên tài khoản thủ thư / quản trị viên (họ tên độc giả sửa ở trang Độc giả để khớp với thẻ). */
-    public synchronized UserAccount renameStaff(long id, String fullName) {
+    /**
+     * Sửa thông tin nhân viên. keepPosition = true khi nhân viên tự sửa hồ sơ của mình (không tự đổi chức vụ).
+     * Thông tin độc giả sửa ở trang Độc giả để khớp với thẻ.
+     */
+    public synchronized UserAccount updateStaff(long id, UserAccount form, boolean keepPosition) {
         try (UserDAO dao = new UserDAO()) {
             UserAccount u = dao.getById(id);
             if (u == null) throw new IllegalStateException("Không tìm thấy tài khoản.");
             if (SessionUser.READER.equals(u.getRole()))
-                throw new IllegalStateException("Họ tên độc giả sửa ở trang Độc giả để khớp với thẻ thư viện.");
-            dao.updateFullName(id, fullName.trim().replaceAll("\\s+", " "));
+                throw new IllegalStateException("Thông tin độc giả sửa ở trang Độc giả để khớp với thẻ thư viện.");
+            if (dao.emailUsed(form.getEmail().trim(), id))
+                throw new IllegalStateException("Email " + form.getEmail().trim() + " đã được dùng cho tài khoản hoặc thẻ khác.");
+            form.setId(id);
+            form.setFullName(form.getFullName().trim().replaceAll("\\s+", " "));
+            if (keepPosition) form.setPosition(u.getPosition());
+            dao.updateStaff(form);
             return dao.getById(id);
         }
     }
@@ -1003,6 +1035,7 @@ public class LibraryService {
         if (cur == null) throw new IllegalStateException("Không tìm thấy độc giả.");
         if (emailExists(form.getEmail().trim(), id))
             throw new IllegalStateException("Email " + form.getEmail().trim() + " đã được dùng cho một thẻ khác.");
+        checkStudentCode(form.getStudentCode(), id);
         form.setId(id);
         form.setName(form.getName().trim());
         form.setEmail(form.getEmail().trim());
@@ -1010,6 +1043,19 @@ public class LibraryService {
         try (UserDAO dao = new UserDAO()) { dao.syncReaderAccount(id, form.getName(), cur.getEmail(), form.getEmail()); }
         reload();
         return reader(id);
+    }
+
+    public boolean studentCodeExists(String code, Long excludeReaderId) {
+        if (code == null || code.isBlank()) return false;
+        try (ReaderDAO dao = new ReaderDAO()) { return dao.studentCodeExists(code.trim(), excludeReaderId); }
+    }
+
+    private void checkStudentCode(String code, Long excludeId) {
+        if (code == null || code.isBlank()) return;
+        try (ReaderDAO dao = new ReaderDAO()) {
+            if (dao.studentCodeExists(code.trim(), excludeId))
+                throw new IllegalStateException("Mã " + code.trim() + " đã được dùng cho một thẻ khác.");
+        }
     }
 
     public synchronized Reader renewCard(long id) {
@@ -1068,12 +1114,16 @@ public class LibraryService {
 
     /** Báo mất sách: đóng phiếu, tính tiền đền = giá sách (chưa có giá thì mức mặc định). */
     public synchronized String markLost(long loanId) {
+        return markLost(loanId, null);
+    }
+
+    public synchronized String markLost(long loanId, String actor) {
         reload();
         Loan l = loan(loanId);
         if (l == null || l.getReturnOn() != null) throw new IllegalStateException("Chỉ báo mất được phiếu đang mượn.");
         long fee = l.getBook().getPrice() > 0 ? l.getBook().getPrice() : DEFAULT_LOST_FEE;
         try (LoanDAO dao = new LoanDAO()) {
-            if (!dao.markLost(loanId, fee)) throw new IllegalStateException("Phiếu #" + loanId + " vừa được xử lý ở nơi khác.");
+            if (!dao.markLost(loanId, fee, actor)) throw new IllegalStateException("Phiếu #" + loanId + " vừa được xử lý ở nơi khác.");
         }
         reload();
         Loan after = loan(loanId);

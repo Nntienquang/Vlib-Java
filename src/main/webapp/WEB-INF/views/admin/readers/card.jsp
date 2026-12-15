@@ -30,6 +30,7 @@
         <div class="lib"><c:out value="${settings.libraryName}"/></div>
         <div class="name"><c:out value="${reader.name}"/></div>
         <div class="sub"><c:out value="${reader.type}"/><c:if test="${not empty reader.faculty}"> · <c:out value="${reader.faculty}"/></c:if></div>
+        <c:if test="${not empty reader.studentCode}"><div class="sub">${reader.studentCodeLabel}: <c:out value="${reader.studentCode}"/></div></c:if>
       </div>
       <div><div class="code">${reader.code}</div><div class="exp">Hạn thẻ ${reader.expiryDate}</div></div>
     </div>

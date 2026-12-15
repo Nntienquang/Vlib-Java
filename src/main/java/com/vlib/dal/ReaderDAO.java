@@ -34,7 +34,7 @@ public class ReaderDAO extends DBContext {
         String key = q == null ? "" : q.trim();
         String st = status == null ? "" : status.trim();
         String like = "%" + key + "%";
-        String where = " FROM readers r WHERE (? = '' OR r.status = ?) AND (? = '' OR r.name LIKE ? OR r.code LIKE ? OR r.email LIKE ?)";
+        String where = " FROM readers r WHERE (? = '' OR r.status = ?) AND (? = '' OR r.name LIKE ? OR r.code LIKE ? OR r.email LIKE ? OR r.student_code LIKE ? OR r.phone LIKE ?)";
         String cols = "SELECT r.*, "
                 + "(SELECT COUNT(*) FROM loans l WHERE l.reader_id = r.id AND l.return_date IS NULL) AS active_loans, "
                 + "(SELECT COUNT(*) FROM loans l WHERE l.reader_id = r.id AND l.return_date IS NULL AND l.due_date < CURDATE()) AS overdue_loans";
@@ -47,8 +47,8 @@ public class ReaderDAO extends DBContext {
             List<Reader> list = new ArrayList<>();
             try (PreparedStatement ps = connection.prepareStatement(cols + where + " ORDER BY r.id DESC LIMIT ? OFFSET ?")) {
                 bind(ps, st, key, like);
-                ps.setInt(7, size);
-                ps.setInt(8, PageResult.offset(page, size));
+                ps.setInt(9, size);
+                ps.setInt(10, PageResult.offset(page, size));
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         Reader r = map(rs);
@@ -71,6 +71,20 @@ public class ReaderDAO extends DBContext {
         ps.setString(4, like);
         ps.setString(5, like);
         ps.setString(6, like);
+        ps.setString(7, like);
+        ps.setString(8, like);
+    }
+
+    /** Mã sinh viên / cán bộ đã được dùng cho thẻ khác chưa. */
+    public boolean studentCodeExists(String studentCode, Long excludeId) {
+        String sql = "SELECT COUNT(*) FROM readers WHERE student_code = ? AND id <> ?";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, studentCode);
+            ps.setLong(2, excludeId == null ? -1 : excludeId);
+            try (ResultSet rs = ps.executeQuery()) { rs.next(); return rs.getInt(1) > 0; }
+        } catch (SQLException e) {
+            throw new DataException(e);
+        }
     }
 
     /** Email đã được dùng cho thẻ khác chưa. */
@@ -89,7 +103,12 @@ public class ReaderDAO extends DBContext {
         Reader r = new Reader();
         r.setId(rs.getLong("id"));
         r.setCode(rs.getString("code"));
+        r.setStudentCode(rs.getString("student_code"));
         r.setName(rs.getString("name"));
+        r.setGender(rs.getString("gender"));
+        java.sql.Date bd = rs.getDate("birth_date");
+        r.setBirthDate(bd == null ? "" : bd.toLocalDate().toString());
+        r.setAddress(rs.getString("address"));
         r.setEmail(rs.getString("email"));
         r.setPhone(rs.getString("phone"));
         r.setType(rs.getString("type"));
@@ -107,8 +126,9 @@ public class ReaderDAO extends DBContext {
      * Hạn thẻ 4 năm. Trả về id vừa tạo.
      */
     public long insert(Reader r) {
-        String sql = "INSERT INTO readers (code, name, email, phone, type, faculty, class_name, join_date, expiry_date, status, avatar_hue) "
-                   + "VALUES ('TMP', ?, ?, ?, ?, ?, ?, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 4 YEAR), 'ACTIVE', 220)";
+        String sql = "INSERT INTO readers (code, name, email, phone, type, faculty, class_name, student_code, gender, birth_date, address, "
+                   + "join_date, expiry_date, status, avatar_hue) "
+                   + "VALUES ('TMP', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 4 YEAR), 'ACTIVE', 220)";
         try (PreparedStatement st = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             st.setString(1, r.getName());
             st.setString(2, r.getEmail());
@@ -116,6 +136,7 @@ public class ReaderDAO extends DBContext {
             st.setString(4, r.getType());
             st.setString(5, r.getFaculty());
             st.setString(6, r.getClassName());
+            bindProfile(st, 7, r);
             st.executeUpdate();
             long id;
             try (ResultSet keys = st.getGeneratedKeys()) {
@@ -130,9 +151,26 @@ public class ReaderDAO extends DBContext {
             }
             return id;
         } catch (SQLException e) {
-            if (e.getErrorCode() == 1062) throw new DataException("Email " + r.getEmail() + " đã được dùng cho một thẻ khác.");
-            throw new DataException(e);
+            throw duplicate(e, r);
         }
+    }
+
+    /** Gán 4 cột Sprint 5 (mã SV, giới tính, ngày sinh, địa chỉ) bắt đầu từ vị trí i. Ô trống lưu NULL. */
+    private static void bindProfile(PreparedStatement st, int i, Reader r) throws SQLException {
+        st.setString(i, blank(r.getStudentCode()));
+        st.setString(i + 1, blank(r.getGender()));
+        if (blank(r.getBirthDate()) == null) st.setNull(i + 2, java.sql.Types.DATE);
+        else st.setDate(i + 2, java.sql.Date.valueOf(r.getBirthDate()));
+        st.setString(i + 3, blank(r.getAddress()));
+    }
+
+    private static String blank(String s) { return s == null || s.isBlank() ? null : s.trim(); }
+
+    private static DataException duplicate(SQLException e, Reader r) {
+        if (e.getErrorCode() != 1062) return new DataException(e);
+        if (e.getMessage() != null && e.getMessage().contains("student_code"))
+            return new DataException("Mã " + r.getStudentCode() + " đã được dùng cho một thẻ khác.");
+        return new DataException("Email " + r.getEmail() + " đã được dùng cho một thẻ khác.");
     }
 
     public void updateStatus(long id, String status) {
@@ -156,7 +194,8 @@ public class ReaderDAO extends DBContext {
 
     /** Sửa thông tin độc giả. Mã thẻ, ngày cấp, hạn thẻ không sửa ở đây. */
     public void update(Reader r) {
-        String sql = "UPDATE readers SET name = ?, email = ?, phone = ?, type = ?, faculty = ?, class_name = ? WHERE id = ?";
+        String sql = "UPDATE readers SET name = ?, email = ?, phone = ?, type = ?, faculty = ?, class_name = ?, "
+                   + "student_code = ?, gender = ?, birth_date = ?, address = ? WHERE id = ?";
         try (PreparedStatement st = connection.prepareStatement(sql)) {
             st.setString(1, r.getName());
             st.setString(2, r.getEmail());
@@ -164,11 +203,11 @@ public class ReaderDAO extends DBContext {
             st.setString(4, r.getType());
             st.setString(5, r.getFaculty());
             st.setString(6, r.getClassName());
-            st.setLong(7, r.getId());
+            bindProfile(st, 7, r);
+            st.setLong(11, r.getId());
             st.executeUpdate();
         } catch (SQLException e) {
-            if (e.getErrorCode() == 1062) throw new DataException("Email " + r.getEmail() + " đã được dùng cho một thẻ khác.");
-            throw new DataException(e);
+            throw duplicate(e, r);
         }
     }
 

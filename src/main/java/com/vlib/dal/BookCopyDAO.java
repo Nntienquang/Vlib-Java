@@ -16,7 +16,7 @@ public class BookCopyDAO extends DBContext {
     /** Lấy tất cả bản sao, gắn với đối tượng Book tương ứng (books: id -> Book), kèm số lần đã mượn. */
     public List<BookCopy> getAll(Map<Long, Book> books) {
         List<BookCopy> list = new ArrayList<>();
-        String sql = "SELECT bc.code, bc.book_id, bc.shelf, bc.status, "
+        String sql = "SELECT bc.code, bc.book_id, bc.shelf, bc.status, bc.acquired_date, "
                    + " (SELECT COUNT(*) FROM loans l WHERE l.copy_code = bc.code) AS loan_count "
                    + "FROM book_copies bc ORDER BY bc.code";
         try (PreparedStatement st = connection.prepareStatement(sql);
@@ -28,6 +28,8 @@ public class BookCopyDAO extends DBContext {
                 c.setShelf(rs.getString("shelf"));
                 c.setCondition(rs.getString("status"));
                 c.setLoanCount(rs.getInt("loan_count"));
+                java.sql.Date acq = rs.getDate("acquired_date");
+                c.setAcquiredDate(acq == null ? "" : com.vlib.service.Fmt.date(acq.toLocalDate()));
                 list.add(c);
             }
         } catch (SQLException e) {
@@ -37,7 +39,7 @@ public class BookCopyDAO extends DBContext {
     }
 
     public void insert(String code, long bookId, String shelf) {
-        String sql = "INSERT INTO book_copies (code, book_id, shelf, status) VALUES (?, ?, ?, 'GOOD')";
+        String sql = "INSERT INTO book_copies (code, book_id, shelf, status, acquired_date) VALUES (?, ?, ?, 'GOOD', CURDATE())";
         try (PreparedStatement st = connection.prepareStatement(sql)) {
             st.setString(1, code);
             st.setLong(2, bookId);

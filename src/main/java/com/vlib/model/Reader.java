@@ -4,9 +4,17 @@ import com.vlib.service.Fmt;
 
 /** Độc giả có thẻ thư viện. */
 public class Reader {
+    /** Các khoa gợi ý ở form đăng ký và cấp thẻ (dữ liệu demo dùng đúng các tên này). */
+    public static final java.util.List<String> FACULTIES = java.util.List.of("Công nghệ thông tin", "Kinh tế", "Ngoại ngữ",
+            "Sư phạm Ngữ văn", "Sư phạm Toán", "Khoa học tự nhiên", "Kỹ thuật xây dựng", "Điện tử viễn thông");
+
     private long id;
     private String code;
+    private String studentCode;   // mã sinh viên / mã cán bộ (Sprint 5)
     private String name;
+    private String gender;        // Nam | Nữ | Khác
+    private String birthDate;     // yyyy-MM-dd (đúng định dạng ô <input type="date">), "" nếu chưa có
+    private String address;
     private String email;
     private String phone;
     private String type;
@@ -35,6 +43,21 @@ public class Reader {
     public void setDebt(long debt) { this.debt = debt; }
     public int getTotalLoans() { return totalLoans; }
     public void setTotalLoans(int totalLoans) { this.totalLoans = totalLoans; }
+
+    /** Ngày sinh dạng dd/MM/yyyy để hiển thị. */
+    public String getBirthDateText() {
+        return birthDate == null || birthDate.isEmpty() ? "" : Fmt.date(java.time.LocalDate.parse(birthDate));
+    }
+    /** Nhãn của mã SV: sinh viên là "Mã sinh viên", còn lại là "Mã cán bộ". */
+    public String getStudentCodeLabel() { return "Sinh viên".equals(type) ? "Mã sinh viên" : "Mã cán bộ"; }
+    public String getStudentCode() { return studentCode; }
+    public void setStudentCode(String studentCode) { this.studentCode = studentCode; }
+    public String getGender() { return gender; }
+    public void setGender(String gender) { this.gender = gender; }
+    public String getBirthDate() { return birthDate; }
+    public void setBirthDate(String birthDate) { this.birthDate = birthDate; }
+    public String getAddress() { return address; }
+    public void setAddress(String address) { this.address = address; }
 
     public long getId() { return id; }
     public void setId(long id) { this.id = id; }

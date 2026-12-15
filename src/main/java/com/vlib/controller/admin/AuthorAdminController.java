@@ -36,8 +36,11 @@ public class AuthorAdminController {
 
     @PostMapping
     public String create(@RequestParam(defaultValue = "") String name, @RequestParam(defaultValue = "") String nationality,
-                         @RequestParam(defaultValue = "") String bio, RedirectAttributes ra) {
+                         @RequestParam(defaultValue = "") String bio, @RequestParam(defaultValue = "") String birthYear,
+                         RedirectAttributes ra) {
         Author a = form(name, nationality, bio);
+        String yearError = year(a, birthYear);
+        if (yearError != null) return fail(ra, yearError);
         String error = validate(a, null);
         if (error != null) return fail(ra, error);
         lib.addAuthor(a);
@@ -48,9 +51,11 @@ public class AuthorAdminController {
     @PostMapping("/{id}")
     public String update(@PathVariable long id, @RequestParam(defaultValue = "") String name,
                          @RequestParam(defaultValue = "") String nationality, @RequestParam(defaultValue = "") String bio,
-                         RedirectAttributes ra) {
+                         @RequestParam(defaultValue = "") String birthYear, RedirectAttributes ra) {
         if (lib.author(id) == null) return fail(ra, "Không tìm thấy tác giả.");
         Author a = form(name, nationality, bio);
+        String yearError = year(a, birthYear);
+        if (yearError != null) return fail(ra, yearError);
         a.setId(id);
         String error = validate(a, id);
         if (error != null) return fail(ra, error);
@@ -76,6 +81,19 @@ public class AuthorAdminController {
         a.setNationality(nationality.isBlank() ? null : nationality.trim());
         a.setBio(bio.isBlank() ? null : bio.trim());
         return a;
+    }
+
+    /** Năm sinh: bỏ trống hoặc số từ 1000 đến năm nay. Trả về câu báo lỗi hoặc null. */
+    private static String year(Author a, String text) {
+        if (text == null || text.isBlank()) return null;
+        try {
+            int y = Integer.parseInt(text.trim());
+            if (y < 1000 || y > java.time.Year.now().getValue()) return "Năm sinh phải từ 1000 đến năm nay.";
+            a.setBirthYear(y);
+            return null;
+        } catch (NumberFormatException e) {
+            return "Năm sinh phải là số.";
+        }
     }
 
     /** Trả về câu báo lỗi đầu tiên, hoặc null nếu hợp lệ. */

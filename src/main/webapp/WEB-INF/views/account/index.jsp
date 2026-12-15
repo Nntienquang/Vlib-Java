@@ -85,6 +85,7 @@
             <div class="small" style="opacity:.8">Thẻ thư viện VLib</div>
             <div class="h2 mt-8"><c:out value="${reader.name}"/></div>
             <div class="small" style="opacity:.8"><c:out value="${reader.type}"/>, <c:out value="${reader.faculty}"/></div>
+            <c:if test="${not empty reader.studentCode}"><div class="small mono" style="opacity:.8">${reader.studentCodeLabel}: <c:out value="${reader.studentCode}"/></div></c:if>
           </div>
           <div class="qr"><img src="${ctx}/qr/${reader.code}" alt="Mã QR thẻ ${reader.code}"></div>
         </div>

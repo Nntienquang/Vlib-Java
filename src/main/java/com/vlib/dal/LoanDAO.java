@@ -53,6 +53,10 @@ public class LoanDAO extends DBContext {
                 l.setRenewed(rs.getInt("renewed"));
                 l.setFinePerDay(rs.getLong("fine_per_day"));
                 l.setLostFee(rs.getLong("lost_fee"));
+        l.setIssuedBy(rs.getString("issued_by"));
+        l.setReturnedBy(rs.getString("returned_by"));
+                l.setIssuedBy(rs.getString("issued_by"));
+                l.setReturnedBy(rs.getString("returned_by"));
                 l.setPaid(rs.getLong("paid"));
                 list.add(l);
             }
@@ -68,6 +72,11 @@ public class LoanDAO extends DBContext {
      * người thứ hai phải chờ, sau đó thấy cuốn sách đã được mượn và bị từ chối.
      */
     public void checkout(long readerId, List<String> codes, int loanDays, long finePerDay) {
+        checkout(readerId, codes, loanDays, finePerDay, null);
+    }
+
+    /** Như trên, ghi thêm tên đăng nhập thủ thư cho mượn (cột issued_by, Sprint 5). */
+    public void checkout(long readerId, List<String> codes, int loanDays, long finePerDay, String issuedBy) {
         try {
             connection.setAutoCommit(false);
             for (String code : codes) {
@@ -89,12 +98,13 @@ public class LoanDAO extends DBContext {
                     }
                 }
                 try (PreparedStatement ins = connection.prepareStatement(
-                        "INSERT INTO loans (reader_id, copy_code, borrow_date, due_date, fine_per_day) "
-                      + "VALUES (?, ?, CURDATE(), DATE_ADD(CURDATE(), INTERVAL ? DAY), ?)")) {
+                        "INSERT INTO loans (reader_id, copy_code, borrow_date, due_date, fine_per_day, issued_by) "
+                      + "VALUES (?, ?, CURDATE(), DATE_ADD(CURDATE(), INTERVAL ? DAY), ?, ?)")) {
                     ins.setLong(1, readerId);
                     ins.setString(2, code);
                     ins.setInt(3, loanDays);
                     ins.setLong(4, finePerDay);
+                    ins.setString(5, issuedBy);
                     ins.executeUpdate();
                 }
                 try (PreparedStatement up = connection.prepareStatement(
@@ -125,14 +135,20 @@ public class LoanDAO extends DBContext {
      * Trả về số cuốn đã nhận.
      */
     public int returnCopies(List<String> codes) {
+        return returnCopies(codes, null);
+    }
+
+    /** Như trên, ghi thêm tên đăng nhập thủ thư nhận trả (cột returned_by, Sprint 5). */
+    public int returnCopies(List<String> codes, String returnedBy) {
         int count = 0;
         try {
             connection.setAutoCommit(false);
             for (String code : codes) {
                 int n;
                 try (PreparedStatement up = connection.prepareStatement(
-                        "UPDATE loans SET return_date = CURDATE() WHERE copy_code = ? AND return_date IS NULL")) {
-                    up.setString(1, code);
+                        "UPDATE loans SET return_date = CURDATE(), returned_by = ? WHERE copy_code = ? AND return_date IS NULL")) {
+                    up.setString(1, returnedBy);
+                    up.setString(2, code);
                     n = up.executeUpdate();
                 }
                 if (n == 0) continue;
@@ -249,6 +265,8 @@ public class LoanDAO extends DBContext {
         l.setRenewed(rs.getInt("renewed"));
         l.setFinePerDay(rs.getLong("fine_per_day"));
         l.setLostFee(rs.getLong("lost_fee"));
+        l.setIssuedBy(rs.getString("issued_by"));
+        l.setReturnedBy(rs.getString("returned_by"));
         l.setPaid(rs.getLong("paid"));
         return l;
     }
@@ -270,6 +288,10 @@ public class LoanDAO extends DBContext {
      * Hai câu lệnh trong một transaction.
      */
     public boolean markLost(long loanId, long fee) {
+        return markLost(loanId, fee, null);
+    }
+
+    public boolean markLost(long loanId, long fee, String by) {
         try {
             connection.setAutoCommit(false);
             String code = null;
@@ -280,9 +302,10 @@ public class LoanDAO extends DBContext {
             }
             if (code == null) { connection.rollback(); return false; }
             try (PreparedStatement up = connection.prepareStatement(
-                    "UPDATE loans SET return_date = CURDATE(), lost_fee = ? WHERE id = ?")) {
+                    "UPDATE loans SET return_date = CURDATE(), lost_fee = ?, returned_by = ? WHERE id = ?")) {
                 up.setLong(1, fee);
-                up.setLong(2, loanId);
+                up.setString(2, by);
+                up.setLong(3, loanId);
                 up.executeUpdate();
             }
             try (PreparedStatement up = connection.prepareStatement("UPDATE book_copies SET status = 'LOST' WHERE code = ?")) {

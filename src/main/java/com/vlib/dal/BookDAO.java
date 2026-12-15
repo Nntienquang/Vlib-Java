@@ -60,7 +60,7 @@ public class BookDAO extends DBContext {
     /** Thêm sách, trả về id vừa tạo. */
     public long insert(Book b) {
         String sql = "INSERT INTO books (isbn, title, category, publisher_id, publish_year, pages, "
-                   + "description, shelf, cover_hue, cover_style, price, created_date) VALUES (?,?,?,?,?,?,?,?,?,?,?,CURDATE())";
+                   + "description, shelf, cover_hue, cover_style, price, language, created_date) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,CURDATE())";
         try (PreparedStatement st = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             fill(st, b);
             st.executeUpdate();
@@ -75,10 +75,10 @@ public class BookDAO extends DBContext {
 
     public void update(Book b) {
         String sql = "UPDATE books SET isbn=?, title=?, category=?, publisher_id=?, publish_year=?, pages=?, "
-                   + "description=?, shelf=?, cover_hue=?, cover_style=?, price=? WHERE id=?";
+                   + "description=?, shelf=?, cover_hue=?, cover_style=?, price=?, language=? WHERE id=?";
         try (PreparedStatement st = connection.prepareStatement(sql)) {
             fill(st, b);
-            st.setLong(12, b.getId());
+            st.setLong(13, b.getId());
             st.executeUpdate();
         } catch (SQLException e) {
             throw new DataException(e);
@@ -245,6 +245,7 @@ public class BookDAO extends DBContext {
         st.setInt(9, b.getHue());
         st.setInt(10, b.getV());
         st.setInt(11, b.getPrice());
+        st.setString(12, b.getLanguage() == null || b.getLanguage().isBlank() ? "Tiếng Việt" : b.getLanguage());
     }
 
     private Book map(ResultSet rs) throws SQLException {
@@ -269,6 +270,7 @@ public class BookDAO extends DBContext {
         b.setBorrowCount(rs.getInt("borrow_count"));
         b.setPrice(rs.getInt("price"));
         b.setCoverUrl(rs.getString("cover_url"));
+        b.setLanguage(rs.getString("language"));
         Date created = rs.getDate("created_date");
         b.setAddedOffset((int) ChronoUnit.DAYS.between(LocalDate.now(), created.toLocalDate()));
         return b;

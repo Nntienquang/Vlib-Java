@@ -6,7 +6,7 @@ import java.sql.SQLException;
 
 /**
  * Tự nâng cấp CSDL khi ứng dụng khởi động, để thành viên đã chạy vlib.sql bản cũ
- * không phải chạy lại script. Sprint 1–3 chỉ THÊM cột/bảng. Sprint 4 chuyển cột chữ
+ * không phải chạy lại script. Sprint 1–3 và Sprint 5 chỉ THÊM cột/bảng. Sprint 4 chuyển cột chữ
  * books.author / books.publisher sang bảng authors, book_authors, publishers rồi mới bỏ cột cũ.
  * Script tương ứng để chạy tay: database/migrations/*.sql
  */
@@ -144,6 +144,41 @@ public class SchemaDAO extends DBContext {
 
         // US-15: tên file ảnh bìa đã tải lên
         addColumn("books", "cover_url", "VARCHAR(255) NULL");
+
+        upgradeSprint5();
+    }
+
+    /** Sprint 5: thông tin chi tiết cho độc giả, nhân viên, sách, bản sao, phiếu mượn. */
+    private void upgradeSprint5() {
+        addColumn("readers", "student_code", "VARCHAR(20) NULL UNIQUE");
+        addColumn("readers", "gender", "VARCHAR(5) NULL");
+        addColumn("readers", "birth_date", "DATE NULL");
+        addColumn("readers", "address", "VARCHAR(255) NULL");
+
+        boolean newStaffCode = !columnExists("users", "staff_code");
+        addColumn("users", "staff_code", "VARCHAR(20) NULL UNIQUE");
+        addColumn("users", "email", "VARCHAR(150) NULL UNIQUE");
+        addColumn("users", "phone", "VARCHAR(20) NULL");
+        addColumn("users", "gender", "VARCHAR(5) NULL");
+        addColumn("users", "birth_date", "DATE NULL");
+        addColumn("users", "position", "VARCHAR(60) NULL");
+        addColumn("users", "created_at", "DATETIME NULL");
+        addColumn("users", "last_login_at", "DATETIME NULL");
+        if (newStaffCode) {
+            // Nhân viên đã có: cấp mã NV theo id
+            exec("UPDATE users SET staff_code = CONCAT('NV', LPAD(id, 4, '0')) WHERE role <> 'READER'");
+            exec("UPDATE users SET created_at = NOW() WHERE created_at IS NULL");
+        }
+
+        addColumn("categories", "description", "VARCHAR(255) NULL");
+        addColumn("authors", "birth_year", "INT NULL");
+        addColumn("books", "language", "VARCHAR(30) NOT NULL DEFAULT 'Tiếng Việt'");
+        if (!columnExists("book_copies", "acquired_date")) {
+            addColumn("book_copies", "acquired_date", "DATE NULL");
+            exec("UPDATE book_copies c JOIN books b ON b.id = c.book_id SET c.acquired_date = b.created_date");
+        }
+        addColumn("loans", "issued_by", "VARCHAR(150) NULL");
+        addColumn("loans", "returned_by", "VARCHAR(150) NULL");
     }
 
     /** Id tác giả theo tên; chưa có thì thêm mới. */

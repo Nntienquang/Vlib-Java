@@ -127,7 +127,7 @@ Trình duyệt ──► AuthFilter (Servlet Filter) ──► DispatcherServlet
 | Chương 4: Spring MVC | `@Controller`, `@GetMapping/@PostMapping`, `InternalResourceViewResolver` |
 | Chương 5: JDBC, transaction | `LoanDAO.checkout`: `setAutoCommit(false)`, `SELECT ... FOR UPDATE`, `commit/rollback` |
 
-**Các bảng (16):** `categories`, `books`, `book_copies`, `readers`, `users`, `loans`, `reservations`, `settings` (Sprint 1); `fine_payments`, `email_logs`, `password_resets`, `audit_logs` (Sprint 2–3); `publishers`, `authors`, `book_authors`, `reviews` (Sprint 4).
+**Các bảng (16):** `categories`, `books`, `book_copies`, `readers`, `users`, `loans`, `reservations`, `settings` (Sprint 1); `fine_payments`, `email_logs`, `password_resets`, `audit_logs` (Sprint 2–3); `publishers`, `authors`, `book_authors`, `reviews` (Sprint 4). Sprint 5 không thêm bảng, chỉ thêm cột thông tin chi tiết (xem mục 7e).
 
 **Quan hệ chính:** `categories` 1–n `books`; `publishers` 1–n `books`; `books` n–n `authors` qua bảng nối `book_authors`; `books` 1–n `book_copies` 1–n `loans` n–1 `readers`; `readers` 1–1 `users`; `readers` n–n `books` qua `reservations` (đặt trước) và `reviews` (đánh giá, mỗi người 1 đánh giá / sách).
 
@@ -169,7 +169,7 @@ Trình duyệt ──► AuthFilter (Servlet Filter) ──► DispatcherServlet
 - **Không thêm thư viện mới**: Excel đọc/ghi bằng `java.util.zip` + XML, email gửi bằng Socket SMTP, PDF in bằng trình duyệt (Lưu dưới dạng PDF).
 - **CSDL tự nâng cấp** khi chạy (`dal/SchemaDAO`). Muốn dữ liệu demo mới nhất thì chạy lại `database/vlib.sql`.
 - **Gửi email thật bằng Gmail**: xem hướng dẫn trong `src/main/resources/mail.properties`. Mặc định chỉ ghi vào Nhật ký email.
-- **Kiểm thử**: `mvn test` hoặc Eclipse Run As > JUnit Test (52 test, gồm test DAO) và `tools/qa` (144 ca HTTP + 6 ca giao diện, xem `tools/qa/README.md`).
+- **Kiểm thử**: `mvn test` hoặc Eclipse Run As > JUnit Test (54 test, gồm test DAO) và `tools/qa` (152 ca HTTP + 6 ca giao diện, xem `tools/qa/README.md`).
 
 ## 7c. Sprint 4: tác giả, nhà xuất bản, đánh giá (đã xong, đã kiểm thử)
 
@@ -200,6 +200,20 @@ Trình duyệt ──► AuthFilter (Servlet Filter) ──► DispatcherServlet
 **Bật AI trên máy dev (Eclipse):** Run Configurations > Tomcat > Environment > thêm `VLIB_GEMINI_API_KEY` = khóa lấy ở https://aistudio.google.com.
 
 **Deploy lên VPS:** `cd deploy && sudo DOMAIN=ten-mien EMAIL=email bash setup-vps.sh ../vlib.war` (chi tiết trong tài liệu hướng dẫn deploy).
+
+## 7e. Thông tin chi tiết cho người dùng và danh mục
+
+| Bảng | Cột mới | Dùng ở đâu |
+|---|---|---|
+| `readers` | `student_code` (mã sinh viên / cán bộ, duy nhất; bắt buộc với sinh viên), `gender`, `birth_date`, `address` | Cấp thẻ, sửa thẻ, tự đăng ký, hồ sơ độc giả, in thẻ, tìm kiếm, xuất Excel; đăng nhập được bằng mã SV |
+| `users` | `staff_code` (NV0001, tự sinh), `email` (duy nhất, dùng lấy lại mật khẩu), `phone`, `gender`, `birth_date`, `position`, `created_at`, `last_login_at` | Trang Người dùng, trang Hồ sơ của tôi (`/admin/profile`, bấm tên mình ở góc dưới menu) |
+| `categories` | `description` | Trang Chủ đề, trang tra cứu |
+| `authors` | `birth_year` | Trang Tác giả |
+| `books` | `language` | Form sách, trang sách, xuất Excel |
+| `book_copies` | `acquired_date` (ngày nhập kho) | Trang Bản sao |
+| `loans` | `issued_by`, `returned_by` (thủ thư cho mượn / nhận trả) | Trang Phiếu mượn, hồ sơ độc giả, xuất Excel |
+
+CSDL cũ tự thêm các cột này khi chạy ứng dụng (`SchemaDAO.upgradeSprint5`); script chạy tay: `database/migrations/S5_profile_fields.sql`. Muốn có dữ liệu mẫu cho các cột mới thì chạy lại `database/vlib.sql`.
 
 ## 8. Bản xem trước không cần Tomcat
 

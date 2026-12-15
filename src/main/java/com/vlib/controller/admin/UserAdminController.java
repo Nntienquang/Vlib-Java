@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -41,39 +42,52 @@ public class UserAdminController {
 
     /** Tạo tài khoản thủ thư / quản trị viên với mật khẩu tạm. */
     @PostMapping
-    public String create(@RequestParam String username, @RequestParam String fullName, @RequestParam String role,
-                         RedirectAttributes ra) {
+    public String create(@ModelAttribute UserAccount form, RedirectAttributes ra) {
+        String username = form.getUsername() == null ? "" : form.getUsername();
         FormErrors e = new FormErrors();
         if (e.required("username", username, "Tên đăng nhập") && !username.trim().matches("[A-Za-z0-9._-]{3,30}"))
             e.add("username", "Tên đăng nhập 3–30 ký tự, chỉ gồm chữ không dấu, số, dấu chấm, gạch dưới.");
         if (!e.getMap().containsKey("username") && lib.usernameExists(username.trim()))
             e.add("username", "Tên đăng nhập " + username.trim() + " đã tồn tại.");
-        e.required("fullName", fullName, "Họ và tên");
-        e.maxLength("fullName", fullName, 100, "Họ và tên");
+        staffErrors(e, form);
         if (e.hasAny()) return fail(ra, String.join(" ", e.getMap().values()));
         try {
-            String temp = lib.createStaff(username, fullName, role);
-            ra.addFlashAttribute("toast", "Đã tạo tài khoản " + username.trim() + ". Mật khẩu tạm: " + temp + " (chỉ hiện một lần, hãy gửi cho người dùng).");
+            String temp = lib.createStaff(form);
+            UserAccount u = lib.userByUsername(form.getUsername());
+            ra.addFlashAttribute("toast", "Đã tạo tài khoản " + u.getUsername() + " (mã nhân viên " + u.getStaffCode() + "). Mật khẩu tạm: "
+                    + temp + " (chỉ hiện một lần, hãy gửi cho người dùng).");
         } catch (IllegalStateException ex) {
             return fail(ra, ex.getMessage());
         }
         return "redirect:/admin/users";
     }
 
-    /** Sửa họ tên tài khoản thủ thư / quản trị viên. */
+    /** Sửa thông tin tài khoản thủ thư / quản trị viên. */
     @PostMapping("/{id}")
-    public String rename(@PathVariable long id, @RequestParam String fullName, HttpSession session, RedirectAttributes ra) {
+    public String update(@PathVariable long id, @ModelAttribute UserAccount form, RedirectAttributes ra) {
         FormErrors e = new FormErrors();
-        e.required("fullName", fullName, "Họ và tên");
-        e.maxLength("fullName", fullName, 100, "Họ và tên");
+        staffErrors(e, form);
         if (e.hasAny()) return fail(ra, String.join(" ", e.getMap().values()));
         try {
-            UserAccount u = lib.renameStaff(id, fullName);
-            ra.addFlashAttribute("toast", "Đã lưu họ tên của " + u.getUsername() + ".");
+            UserAccount u = lib.updateStaff(id, form, false);
+            ra.addFlashAttribute("toast", "Đã lưu thông tin của " + u.getUsername() + ".");
         } catch (IllegalStateException ex) {
             return fail(ra, ex.getMessage());
         }
         return "redirect:/admin/users";
+    }
+
+    /** Kiểm tra thông tin nhân viên; dùng chung cho trang Người dùng và trang Hồ sơ của tôi. */
+    public static void staffErrors(FormErrors e, UserAccount form) {
+        if (e.required("fullName", form.getFullName(), "Họ và tên")) e.maxLength("fullName", form.getFullName(), 100, "Họ và tên");
+        if (e.required("email", form.getEmail(), "Email")) {
+            e.email("email", form.getEmail());
+            e.maxLength("email", form.getEmail(), 150, "Email");
+        }
+        e.phone("phone", form.getPhone());
+        e.gender("gender", form.getGender());
+        e.birthDate("birthDate", form.getBirthDate());
+        e.maxLength("position", form.getPosition(), 60, "Chức vụ");
     }
 
     /** Xóa tài khoản thủ thư / quản trị viên. */

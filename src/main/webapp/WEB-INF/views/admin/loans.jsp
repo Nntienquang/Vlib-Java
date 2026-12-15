@@ -56,13 +56,13 @@
                   <td class="mono small">#${l.id}</td>
                   <td><div class="row"><span class="avatar" style="--h:${l.reader.hue}">${l.reader.initials}</span><div><a class="strong small" href="${ctx}/admin/readers/${l.reader.id}"><c:out value="${l.reader.name}"/></a><div class="tiny muted mono">${l.reader.code}</div></div></div></td>
                   <td><div class="cell-book"><div class="cover mini${not empty l.book.coverUrl ? ' has-img' : ''}" style="--h:${l.book.hue}${not empty l.book.coverUrl ? ';--img:url('.concat(ctx).concat('/covers/').concat(l.book.coverUrl).concat(')') : ''}" data-v="${l.book.v}"></div><div><div class="small strong"><c:out value="${l.book.title}"/></div><div class="tiny muted mono">${l.copyCode}</div></div></div></td>
-                  <td class="mono small">${l.borrowDate}</td>
+                  <td class="mono small">${l.borrowDate}<c:if test="${not empty l.issuedBy}"><div class="tiny muted" title="Thủ thư cho mượn">bởi <c:out value="${l.issuedBy}"/></div></c:if></td>
                   <td class="mono small">${l.dueDate}</td>
                   <td>
                     <c:choose>
                       <c:when test="${l.status == 'OVERDUE'}"><span class="badge badge-danger">Quá hạn ${l.overdueDays} ngày</span></c:when>
                       <c:when test="${l.lost}"><span class="badge badge-danger">Báo mất ${l.returnDate}</span></c:when>
-                      <c:when test="${l.status == 'RETURNED'}"><span class="badge badge-success">Đã trả ${l.returnDate}</span></c:when>
+                      <c:when test="${l.status == 'RETURNED'}"><span class="badge badge-success">Đã trả ${l.returnDate}</span><c:if test="${not empty l.returnedBy}"><div class="tiny muted" title="Thủ thư nhận trả">nhận bởi <c:out value="${l.returnedBy}"/></div></c:if></c:when>
                       <c:otherwise><span class="badge badge-info">Còn ${l.daysLeft} ngày</span></c:otherwise>
                     </c:choose>
                   </td>

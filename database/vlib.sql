@@ -10,8 +10,9 @@ USE vlib;
 
 -- 1. Chủ đề sách
 CREATE TABLE categories (
-  slug  VARCHAR(30)  PRIMARY KEY,
-  name  VARCHAR(100) NOT NULL
+  slug        VARCHAR(30)  PRIMARY KEY,
+  name        VARCHAR(100) NOT NULL,
+  description VARCHAR(255) NULL              -- mô tả ngắn hiện ở trang tra cứu (Sprint 5)
 );
 
 -- 2. Nhà xuất bản (Sprint 4)
@@ -29,6 +30,7 @@ CREATE TABLE authors (
   id          INT AUTO_INCREMENT PRIMARY KEY,
   name        VARCHAR(150) NOT NULL UNIQUE,
   nationality VARCHAR(60),
+  birth_year  INT NULL,                       -- năm sinh (Sprint 5)
   bio         TEXT
 );
 
@@ -48,6 +50,7 @@ CREATE TABLE books (
   borrow_count INT          NOT NULL DEFAULT 0,    -- tổng lượt mượn
   price        INT          NOT NULL DEFAULT 0,    -- giá sách (đồng), tính tiền đền khi mất (Sprint 2)
   cover_url    VARCHAR(255) NULL,                 -- tên file ảnh bìa đã tải lên (US-15), NULL = bìa tạo bằng CSS
+  language     VARCHAR(30)  NOT NULL DEFAULT 'Tiếng Việt',  -- ngôn ngữ (Sprint 5)
   created_date DATE         NOT NULL,
   FOREIGN KEY (category) REFERENCES categories(slug),
   FOREIGN KEY (publisher_id) REFERENCES publishers(id)
@@ -69,14 +72,19 @@ CREATE TABLE book_copies (
   book_id INT         NOT NULL,
   shelf   VARCHAR(20),
   status  VARCHAR(10) NOT NULL DEFAULT 'GOOD',   -- GOOD | DAMAGED | LOST | RETIRED (Sprint 2)
+  acquired_date DATE NULL,                       -- ngày nhập kho (Sprint 5)
   FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE
 );
 
 -- 7. Độc giả (thẻ thư viện)
 CREATE TABLE readers (
   id          INT AUTO_INCREMENT PRIMARY KEY,
-  code        VARCHAR(20)  NOT NULL UNIQUE,
+  code        VARCHAR(20)  NOT NULL UNIQUE,     -- mã thẻ thư viện DG2026xxx
+  student_code VARCHAR(20) NULL UNIQUE,         -- mã sinh viên / mã cán bộ (Sprint 5)
   name        VARCHAR(100) NOT NULL,
+  gender      VARCHAR(5)   NULL,                -- Nam | Nữ | Khác (Sprint 5)
+  birth_date  DATE         NULL,                -- (Sprint 5)
+  address     VARCHAR(255) NULL,                -- (Sprint 5)
   email       VARCHAR(150) NOT NULL UNIQUE,
   phone       VARCHAR(20),
   type        VARCHAR(30),             -- Sinh viên / Giảng viên
@@ -95,6 +103,14 @@ CREATE TABLE users (
   password_hash CHAR(64)     NOT NULL,
   full_name     VARCHAR(100) NOT NULL,
   role          VARCHAR(10)  NOT NULL,     -- ADMIN | LIBRARIAN | READER
+  staff_code    VARCHAR(20)  NULL UNIQUE,  -- mã nhân viên NV0001 (thủ thư, quản trị) - Sprint 5
+  email         VARCHAR(150) NULL UNIQUE,  -- email nhân viên (độc giả dùng email trên thẻ)
+  phone         VARCHAR(20)  NULL,
+  gender        VARCHAR(5)   NULL,
+  birth_date    DATE         NULL,
+  position      VARCHAR(60)  NULL,         -- chức vụ, ví dụ Thủ thư, Trưởng thư viện
+  created_at    DATETIME     NULL,
+  last_login_at DATETIME     NULL,
   reader_id     INT NULL,
   avatar_hue    INT NOT NULL DEFAULT 220,
   status        VARCHAR(10)  NOT NULL DEFAULT 'ACTIVE',  -- ACTIVE | LOCKED (Sprint 1)
@@ -112,6 +128,8 @@ CREATE TABLE loans (
   renewed      INT         NOT NULL DEFAULT 0,
   fine_per_day INT         NOT NULL DEFAULT 2000,
   lost_fee     INT         NOT NULL DEFAULT 0,    -- tiền đền khi báo mất sách (Sprint 2)
+  issued_by    VARCHAR(150) NULL,                 -- thủ thư cho mượn (Sprint 5)
+  returned_by  VARCHAR(150) NULL,                 -- thủ thư nhận trả (Sprint 5)
   FOREIGN KEY (reader_id) REFERENCES readers(id) ON DELETE CASCADE,
   FOREIGN KEY (copy_code) REFERENCES book_copies(code) ON DELETE CASCADE,
   INDEX idx_loans_open (copy_code, return_date)
@@ -2526,3 +2544,97 @@ INSERT INTO fine_payments (reader_id, loan_id, amount, paid_at, collected_by, no
 SELECT reader_id, id, DATEDIFF(return_date, due_date) * fine_per_day, DATE_ADD(return_date, INTERVAL 10 HOUR), 'thuthu', 'Phí trễ hạn'
 FROM loans
 WHERE return_date IS NOT NULL AND return_date > due_date AND return_date < DATE_ADD(CURDATE(), INTERVAL -20 DAY);
+
+-- =========================================================
+-- Sprint 5: thông tin chi tiết cho độc giả, nhân viên và danh mục (dữ liệu demo, mã SV là số giả)
+-- =========================================================
+UPDATE readers SET student_code = '235748020001', gender = 'Nữ', birth_date = '2005-02-07', address = '43 Lê Lợi, TP. Vinh, Nghệ An' WHERE id = 1;
+UPDATE readers SET student_code = '235748020002', gender = 'Nữ', birth_date = '2005-02-24', address = '52 Lê Lợi, TP. Vinh, Nghệ An' WHERE id = 2;
+UPDATE readers SET student_code = '245748020003', gender = 'Nam', birth_date = '2006-02-12', address = '189 Nguyễn Du, TP. Vinh, Nghệ An' WHERE id = 3;
+UPDATE readers SET student_code = 'GV1028', gender = 'Nữ', birth_date = '1992-07-13', address = '133 Hồng Bàng, TP. Vinh, Nghệ An' WHERE id = 4;
+UPDATE readers SET student_code = '235748020005', gender = 'Nam', birth_date = '2005-06-24', address = '114 Lê Duẩn, TP. Vinh, Nghệ An' WHERE id = 5;
+UPDATE readers SET student_code = '245748020006', gender = 'Nữ', birth_date = '2006-11-09', address = '15 Phan Bội Châu, TP. Vinh, Nghệ An' WHERE id = 6;
+UPDATE readers SET student_code = '225748020007', gender = 'Nam', birth_date = '2004-09-23', address = '8 Nguyễn Du, TP. Vinh, Nghệ An' WHERE id = 7;
+UPDATE readers SET student_code = 'GV1056', gender = 'Nữ', birth_date = '1982-01-13', address = '64 Nguyễn Văn Cừ, TP. Vinh, Nghệ An' WHERE id = 8;
+UPDATE readers SET student_code = '255748020009', gender = 'Nữ', birth_date = '2007-09-21', address = '196 Hồng Bàng, TP. Vinh, Nghệ An' WHERE id = 9;
+UPDATE readers SET student_code = '255748020010', gender = 'Nam', birth_date = '2007-04-08', address = '57 Hồng Bàng, TP. Vinh, Nghệ An' WHERE id = 10;
+UPDATE readers SET student_code = '235748020011', gender = 'Nam', birth_date = '2005-03-10', address = '89 Lê Duẩn, TP. Vinh, Nghệ An' WHERE id = 11;
+UPDATE readers SET student_code = '245748020012', gender = 'Nữ', birth_date = '2006-02-27', address = '110 Lê Lợi, TP. Vinh, Nghệ An' WHERE id = 12;
+UPDATE readers SET student_code = '245748020013', gender = 'Nam', birth_date = '2006-06-12', address = '163 Phan Bội Châu, TP. Vinh, Nghệ An' WHERE id = 13;
+UPDATE readers SET student_code = '235748020014', gender = 'Nữ', birth_date = '2005-04-15', address = '49 Trường Thi, TP. Vinh, Nghệ An' WHERE id = 14;
+UPDATE readers SET student_code = '225748020015', gender = 'Nam', birth_date = '2004-04-10', address = '146 Trường Thi, TP. Vinh, Nghệ An' WHERE id = 15;
+UPDATE readers SET student_code = '245748020016', gender = 'Nữ', birth_date = '2006-08-07', address = '82 Trường Thi, TP. Vinh, Nghệ An' WHERE id = 16;
+UPDATE readers SET student_code = '255748020017', gender = 'Nam', birth_date = '2007-12-23', address = '111 Nguyễn Du, TP. Vinh, Nghệ An' WHERE id = 17;
+UPDATE readers SET student_code = '235748020018', gender = 'Nữ', birth_date = '2005-10-20', address = '194 Nguyễn Văn Cừ, TP. Vinh, Nghệ An' WHERE id = 18;
+UPDATE readers SET student_code = '245748020019', gender = 'Nam', birth_date = '2006-07-27', address = '173 Nguyễn Văn Cừ, TP. Vinh, Nghệ An' WHERE id = 19;
+UPDATE readers SET student_code = '255748020020', gender = 'Nữ', birth_date = '2007-05-02', address = '184 Lê Lợi, TP. Vinh, Nghệ An' WHERE id = 20;
+UPDATE readers SET student_code = '225748020021', gender = 'Nam', birth_date = '2004-05-11', address = '74 Trường Thi, TP. Vinh, Nghệ An' WHERE id = 21;
+UPDATE readers SET student_code = '245748020022', gender = 'Nữ', birth_date = '2006-02-20', address = '111 Nguyễn Du, TP. Vinh, Nghệ An' WHERE id = 22;
+UPDATE readers SET student_code = '235748020023', gender = 'Nam', birth_date = '2005-08-16', address = '22 Nguyễn Du, TP. Vinh, Nghệ An' WHERE id = 23;
+UPDATE readers SET student_code = '255748020024', gender = 'Nữ', birth_date = '2007-05-18', address = '95 Nguyễn Văn Cừ, TP. Vinh, Nghệ An' WHERE id = 24;
+UPDATE readers SET student_code = '235748020025', gender = 'Nam', birth_date = '2005-05-08', address = '105 Hồng Bàng, TP. Vinh, Nghệ An' WHERE id = 25;
+UPDATE readers SET student_code = '255748020026', gender = 'Nữ', birth_date = '2007-08-19', address = '49 Lê Lợi, TP. Vinh, Nghệ An' WHERE id = 26;
+UPDATE readers SET student_code = '245748020027', gender = 'Nam', birth_date = '2006-01-08', address = '168 Quang Trung, TP. Vinh, Nghệ An' WHERE id = 27;
+UPDATE readers SET student_code = 'GV1196', gender = 'Nữ', birth_date = '1988-06-23', address = '95 Lê Duẩn, TP. Vinh, Nghệ An' WHERE id = 28;
+UPDATE readers SET student_code = 'GV1203', gender = 'Nam', birth_date = '1976-06-23', address = '175 Phan Bội Châu, TP. Vinh, Nghệ An' WHERE id = 29;
+UPDATE readers SET student_code = 'GV1210', gender = 'Nữ', birth_date = '1990-06-16', address = '140 Lê Lợi, TP. Vinh, Nghệ An' WHERE id = 30;
+
+UPDATE users SET staff_code = 'NV0001', email = 'quantri@vlib.edu.vn', phone = '0238 3855 452', gender = 'Nam', birth_date = '1985-03-12', position = 'Trưởng thư viện' WHERE username = 'admin';
+UPDATE users SET staff_code = 'NV0002', email = 'thuthu@vlib.edu.vn', phone = '0912 808 246', gender = 'Nữ', birth_date = '1994-09-27', position = 'Thủ thư lưu thông' WHERE username = 'thuthu';
+UPDATE users SET created_at = DATE_ADD(CURDATE(), INTERVAL -400 DAY) WHERE role <> 'READER';
+UPDATE users u JOIN readers r ON r.id = u.reader_id SET u.created_at = r.join_date;
+
+UPDATE categories SET description = CASE slug
+  WHEN 'cntt' THEN 'Lập trình, cơ sở dữ liệu, mạng máy tính, trí tuệ nhân tạo'
+  WHEN 'van-hoc' THEN 'Tiểu thuyết, truyện ngắn, thơ Việt Nam và thế giới'
+  WHEN 'kinh-te' THEN 'Kinh tế học, quản trị, tài chính, khởi nghiệp'
+  WHEN 'ky-nang' THEN 'Phát triển bản thân, giao tiếp, quản lý thời gian'
+  WHEN 'khoa-hoc' THEN 'Vật lý, sinh học, vũ trụ và khoa học phổ thông'
+  WHEN 'lich-su' THEN 'Lịch sử Việt Nam và thế giới, hồi ký, nhân vật'
+  WHEN 'ngoai-ngu' THEN 'Giáo trình tiếng Anh, luyện thi IELTS, TOEIC'
+  ELSE description END;
+
+-- Sách tiếng Anh: tác giả nước ngoài và sách ngoại ngữ / CNTT bản gốc
+UPDATE books SET language = 'Tiếng Anh' WHERE category = 'ngoai-ngu' OR isbn LIKE '9780%' OR isbn LIKE '9781%';
+UPDATE book_copies c JOIN books b ON b.id = c.book_id SET c.acquired_date = b.created_date;
+
+-- Ai cho mượn / nhận trả: phiếu cũ do thủ thư, một phần do quản trị viên
+UPDATE loans SET issued_by = CASE WHEN id % 5 = 0 THEN 'admin' ELSE 'thuthu' END;
+UPDATE loans SET returned_by = CASE WHEN id % 7 = 0 THEN 'admin' ELSE 'thuthu' END WHERE return_date IS NOT NULL;
+
+UPDATE authors SET birth_year = CASE name
+  WHEN 'Tô Hoài' THEN 1920
+  WHEN 'Nam Cao' THEN 1915
+  WHEN 'Nguyễn Nhật Ánh' THEN 1955
+  WHEN 'Paulo Coelho' THEN 1947
+  WHEN 'Dale Carnegie' THEN 1888
+  WHEN 'Robert C. Martin' THEN 1952
+  WHEN 'Martin Fowler' THEN 1963
+  WHEN 'Yuval Noah Harari' THEN 1976
+  WHEN 'Stephen Hawking' THEN 1942
+  WHEN 'Haruki Murakami' THEN 1949
+  WHEN 'Vũ Trọng Phụng' THEN 1912
+  WHEN 'Nguyễn Du' THEN 1765
+  WHEN 'Kim Lân' THEN 1920
+  WHEN 'James Clear' THEN 1986
+  WHEN 'Andrew Hunt' THEN 1964
+  WHEN 'Erich Gamma' THEN 1961
+  WHEN 'Joshua Bloch' THEN 1961
+  WHEN 'Napoleon Hill' THEN 1883
+  WHEN 'Stephen R. Covey' THEN 1932
+  WHEN 'Tony Buổi Sáng' THEN 1973
+  WHEN 'Bảo Ninh' THEN 1952
+  WHEN 'Đặng Thùy Trâm' THEN 1942
+  WHEN 'Antoine de Saint-Exupéry' THEN 1900
+  WHEN 'Ernest Hemingway' THEN 1899
+  WHEN 'Victor Hugo' THEN 1802
+  WHEN 'Carl Sagan' THEN 1934
+  WHEN 'Richard Dawkins' THEN 1941
+  WHEN 'Daniel Kahneman' THEN 1934
+  WHEN 'Robert Kiyosaki' THEN 1947
+  WHEN 'Eric Ries' THEN 1978
+  WHEN 'Bill Bryson' THEN 1951
+  WHEN 'Jared Diamond' THEN 1937
+  WHEN 'Trần Trọng Kim' THEN 1883
+  WHEN 'Đào Duy Anh' THEN 1904
+  ELSE birth_year END;

@@ -34,10 +34,10 @@
 
     <div class="side-foot">
       <span class="avatar" style="--h:${user.hue}">${user.initials}</span>
-      <div class="grow">
+      <a class="grow side-me" href="${ctx}/admin/profile" title="Hồ sơ của tôi">
         <div class="small strong"><c:out value="${user.name}"/></div>
         <div class="tiny muted">${user.roleLabel}</div>
-      </div>
+      </a>
       <a class="btn btn-ghost btn-icon btn-sm" href="${ctx}/account/password" title="Đổi mật khẩu" aria-label="Đổi mật khẩu"><i data-lucide="key-round"></i></a>
       <form method="post" action="${ctx}/logout" style="display:inline"><button type="submit" class="btn btn-ghost btn-icon btn-sm" title="Đăng xuất" aria-label="Đăng xuất"><i data-lucide="log-out"></i></button></form>
     </div>

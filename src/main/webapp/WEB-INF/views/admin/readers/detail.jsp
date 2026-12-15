@@ -55,6 +55,22 @@
       </div>
 
       <div class="panel">
+        <div class="panel-head"><h2 class="h3">Thông tin cá nhân</h2></div>
+        <div class="panel-body">
+          <dl class="info-grid">
+            <c:set var="dash" value="Chưa cập nhật" />
+            <div><dt>${reader.studentCodeLabel}</dt><dd class="mono ${empty reader.studentCode ? 'empty' : ''}"><c:out value="${empty reader.studentCode ? dash : reader.studentCode}"/></dd></div>
+            <div><dt>Giới tính</dt><dd class="${empty reader.gender ? 'empty' : ''}"><c:out value="${empty reader.gender ? dash : reader.gender}"/></dd></div>
+            <div><dt>Ngày sinh</dt><dd class="${empty reader.birthDate ? 'empty' : ''}">${empty reader.birthDate ? dash : reader.birthDateText}</dd></div>
+            <div><dt>Email</dt><dd><a href="mailto:<c:out value='${reader.email}'/>"><c:out value="${reader.email}"/></a></dd></div>
+            <div><dt>Số điện thoại</dt><dd class="${empty reader.phone ? 'empty' : ''}"><c:out value="${empty reader.phone ? dash : reader.phone}"/></dd></div>
+            <div><dt>Khoa / Lớp</dt><dd class="${empty reader.faculty ? 'empty' : ''}"><c:out value="${empty reader.faculty ? dash : reader.faculty}"/><c:if test="${not empty reader.className}"> · <c:out value="${reader.className}"/></c:if></dd></div>
+            <div style="grid-column:1/-1"><dt>Địa chỉ</dt><dd class="${empty reader.address ? 'empty' : ''}"><c:out value="${empty reader.address ? dash : reader.address}"/></dd></div>
+          </dl>
+        </div>
+      </div>
+
+      <div class="panel">
         <div class="panel-head"><h2 class="h3">Sách đang mượn</h2><a class="small strong" style="color:var(--primary)" href="${ctx}/admin/circulation">Cho mượn thêm bằng QR</a></div>
         <div class="table-wrap mt-16">
           <table class="table">
@@ -99,7 +115,7 @@
                     <td class="mono small">#${l.id}</td>
                     <td><div class="small"><c:out value="${l.book.title}"/></div><c:if test="${l.lost}"><span class="badge badge-danger">Báo mất</span></c:if><c:if test="${!l.lost and l.overdueDays > 0}"><span class="tiny muted">trễ ${l.overdueDays} ngày</span></c:if></td>
                     <td class="mono small">${l.borrowDate}</td>
-                    <td class="mono small">${l.returnDate}</td>
+                    <td class="mono small">${l.returnDate}<c:if test="${not empty l.returnedBy}"><div class="tiny muted">nhận bởi <c:out value="${l.returnedBy}"/></div></c:if></td>
                     <td class="num small">${l.fineText}</td>
                     <td class="num small ${l.fineOwed > 0 ? 'strong' : 'muted'}">${l.fineOwedText}</td>
                     <td><c:if test="${l.fineOwed > 0}"><button class="btn btn-sm" type="button" data-pay="${l.id}" data-owed="${l.fineOwed}" data-label="Phiếu #${l.id}: ${fn:escapeXml(l.book.title)}">Thu phí</button></c:if></td>
@@ -163,11 +179,19 @@
         <select class="select" id="eType" name="type">
           <c:forEach items="${['Sinh viên','Giảng viên','Cán bộ']}" var="t"><option ${reader.type == t ? 'selected' : ''}>${t}</option></c:forEach>
         </select></div>
+      <div class="field"><label class="label" for="eStudentCode">Mã sinh viên / cán bộ</label><input class="input mono" id="eStudentCode" name="studentCode" maxlength="20" pattern="[A-Za-z0-9]{4,20}" data-required-if="#eType=Sinh viên" value="<c:out value='${reader.studentCode}'/>"></div>
+      <div class="field"><label class="label" for="eGender">Giới tính</label>
+        <select class="select" id="eGender" name="gender"><option value="">Chưa cập nhật</option>
+          <c:forEach items="${['Nam','Nữ','Khác']}" var="g"><option ${reader.gender == g ? 'selected' : ''}>${g}</option></c:forEach>
+        </select></div>
+      <div class="field"><label class="label" for="eBirth">Ngày sinh</label><input class="input" id="eBirth" name="birthDate" type="date" value="${reader.birthDate}"></div>
       <div class="field"><label class="label" for="eClass">Lớp</label><input class="input" id="eClass" name="className" maxlength="30" value="<c:out value='${reader.className}'/>"></div>
       <div class="field span-2"><label class="label" for="eEmail">Email</label><input class="input" id="eEmail" name="email" type="email" required maxlength="150" value="<c:out value='${reader.email}'/>"></div>
       <div class="field"><label class="label" for="ePhone">Số điện thoại</label><input class="input" id="ePhone" name="phone" value="<c:out value='${reader.phone}'/>"></div>
-      <div class="field"><label class="label" for="eFaculty">Khoa</label><input class="input" id="eFaculty" name="faculty" maxlength="100" value="<c:out value='${reader.faculty}'/>"></div>
-      <p class="hint span-2">Mã thẻ, ngày cấp và hạn thẻ không sửa ở đây. Đổi email thì tên đăng nhập (nếu đang là email cũ) đổi theo.</p>
+      <div class="field"><label class="label" for="eFaculty">Khoa</label><input class="input" id="eFaculty" name="faculty" maxlength="100" list="facultyList" value="<c:out value='${reader.faculty}'/>"></div>
+      <div class="field span-2"><label class="label" for="eAddress">Địa chỉ</label><input class="input" id="eAddress" name="address" maxlength="255" value="<c:out value='${reader.address}'/>"></div>
+      <datalist id="facultyList"><c:forEach items="${faculties}" var="f"><option value="${f}"></option></c:forEach></datalist>
+      <p class="hint span-2">Sinh viên bắt buộc có mã sinh viên. Mã thẻ, ngày cấp và hạn thẻ không sửa ở đây. Đổi email thì tên đăng nhập (nếu đang là email cũ) đổi theo.</p>
     </div>
     <div class="modal-foot"><button class="btn" type="button" data-close>Hủy</button><button class="btn btn-primary" type="submit">Lưu</button></div>
   </form>

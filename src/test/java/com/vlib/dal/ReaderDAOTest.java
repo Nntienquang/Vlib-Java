@@ -34,6 +34,33 @@ class ReaderDAOTest {
     }
 
     @Test
+    void luuMaSinhVienNgaySinhVaChanTrungMa() {
+        requireDb();
+        List<Long> readers = new ArrayList<>();
+        try (ReaderDAO dao = new ReaderDAO()) {
+            long id = newReader(); readers.add(id);
+            Reader r = dao.getById(id);
+            r.setStudentCode("TEST" + id); r.setGender("Nam"); r.setBirthDate("2004-09-02"); r.setAddress("1 Lê Duẩn");
+            dao.update(r);
+            Reader back = dao.getById(id);
+            assertEquals("TEST" + id, back.getStudentCode());
+            assertEquals("02/09/2004", back.getBirthDateText());
+            assertTrue(dao.studentCodeExists("TEST" + id, null));
+            assertFalse(dao.studentCodeExists("TEST" + id, id), "Sửa chính thẻ đó thì không tính trùng mã");
+
+            long other = newReader(); readers.add(other);
+            Reader o = dao.getById(other);
+            o.setStudentCode("TEST" + id);
+            assertThrows(DataException.class, () -> dao.update(o), "Mã sinh viên trùng phải bị từ chối");
+            back.setStudentCode(""); back.setBirthDate("");
+            dao.update(back);
+            assertNull(dao.getById(id).getStudentCode(), "Ô trống lưu NULL để nhiều thẻ cùng không có mã");
+        } finally {
+            cleanup(List.of(), readers);
+        }
+    }
+
+    @Test
     void giaHanTheHetHanThemMotNamTuHomNay() {
         requireDb();
         List<Long> readers = new ArrayList<>();

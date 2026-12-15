@@ -62,6 +62,13 @@
               <input class="input${not empty errors.pages ? ' invalid' : ''}" id="pages" name="pages" type="number" min="1" value="${book.pages > 0 ? book.pages : ''}">
               <c:if test="${not empty errors.pages}"><span class="field-error">${errors.pages}</span></c:if>
             </div>
+            <div class="field">
+              <label class="label" for="language">Ngôn ngữ</label>
+              <select class="select${not empty errors.language ? ' invalid' : ''}" id="language" name="language">
+                <c:forEach items="${languages}" var="lg"><option ${book.language == lg ? 'selected' : ''}>${lg}</option></c:forEach>
+              </select>
+              <c:if test="${not empty errors.language}"><span class="field-error">${errors.language}</span></c:if>
+            </div>
             <div class="field span-2">
               <div class="row-between">
                 <label class="label" for="description">Tóm tắt nội dung</label>

@@ -44,6 +44,7 @@
         <div><div class="k">Nhà xuất bản</div><div class="v">${fn:escapeXml(book.publisher)}</div></div>
         <div><div class="k">Năm</div><div class="v mono">${book.year}</div></div>
         <div><div class="k">Số trang</div><div class="v mono">${book.pages}</div></div>
+        <div><div class="k">Ngôn ngữ</div><div class="v"><c:out value="${book.language}"/></div></div>
         <div><div class="k">Vị trí kệ</div><div class="v mono">${fn:escapeXml(book.shelf)}</div></div>
       </div>
 

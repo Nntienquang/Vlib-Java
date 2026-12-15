@@ -19,7 +19,7 @@ public class AuthorDAO extends DBContext {
         String where = " WHERE (? = '' OR a.name LIKE ? OR a.nationality LIKE ?)";
         String sql = "SELECT a.*, COUNT(ba.book_id) AS book_count FROM authors a "
                    + "LEFT JOIN book_authors ba ON ba.author_id = a.id" + where
-                   + " GROUP BY a.id, a.name, a.nationality, a.bio ORDER BY a.name, a.id LIMIT ? OFFSET ?";
+                   + " GROUP BY a.id, a.name, a.nationality, a.birth_year, a.bio ORDER BY a.name, a.id LIMIT ? OFFSET ?";
         try {
             long total;
             try (PreparedStatement st = connection.prepareStatement("SELECT COUNT(*) FROM authors a" + where)) {
@@ -89,11 +89,12 @@ public class AuthorDAO extends DBContext {
     }
 
     public long insert(Author a) {
-        String sql = "INSERT INTO authors (name, nationality, bio) VALUES (?, ?, ?)";
+        String sql = "INSERT INTO authors (name, nationality, bio, birth_year) VALUES (?, ?, ?, ?)";
         try (PreparedStatement st = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             st.setString(1, a.getName());
             st.setString(2, a.getNationality());
             st.setString(3, a.getBio());
+            if (a.getBirthYear() == null) st.setNull(4, java.sql.Types.INTEGER); else st.setInt(4, a.getBirthYear());
             st.executeUpdate();
             try (ResultSet keys = st.getGeneratedKeys()) { keys.next(); return keys.getLong(1); }
         } catch (SQLException e) {
@@ -102,11 +103,12 @@ public class AuthorDAO extends DBContext {
     }
 
     public void update(Author a) {
-        try (PreparedStatement st = connection.prepareStatement("UPDATE authors SET name = ?, nationality = ?, bio = ? WHERE id = ?")) {
+        try (PreparedStatement st = connection.prepareStatement("UPDATE authors SET name = ?, nationality = ?, bio = ?, birth_year = ? WHERE id = ?")) {
             st.setString(1, a.getName());
             st.setString(2, a.getNationality());
             st.setString(3, a.getBio());
-            st.setLong(4, a.getId());
+            if (a.getBirthYear() == null) st.setNull(4, java.sql.Types.INTEGER); else st.setInt(4, a.getBirthYear());
+            st.setLong(5, a.getId());
             st.executeUpdate();
         } catch (SQLException e) {
             throw new DataException(e);
@@ -152,6 +154,8 @@ public class AuthorDAO extends DBContext {
         a.setId(rs.getLong("id"));
         a.setName(rs.getString("name"));
         a.setNationality(rs.getString("nationality"));
+        int by = rs.getInt("birth_year");
+        a.setBirthYear(rs.wasNull() ? null : by);
         a.setBio(rs.getString("bio"));
         a.setBookCount(rs.getInt("book_count"));
         return a;

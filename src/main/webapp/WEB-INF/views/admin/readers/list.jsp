@@ -30,19 +30,19 @@
           </div>
           <div class="input-icon">
             <i data-lucide="search"></i>
-            <input class="input" name="q" value="<c:out value='${q}'/>" placeholder="Tên, mã thẻ, email">
+            <input class="input" name="q" value="<c:out value='${q}'/>" placeholder="Tên, mã thẻ, mã SV, email, SĐT">
             <input type="hidden" name="status" value="${fn:escapeXml(status)}">
           </div>
         </form>
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th>Độc giả</th><th>Mã thẻ</th><th>Đối tượng</th><th>Liên hệ</th><th>Hạn thẻ</th><th class="num">Đang mượn</th><th>Trạng thái</th><th></th></tr></thead>
+            <thead><tr><th>Độc giả</th><th>Mã thẻ / Mã SV</th><th>Đối tượng</th><th>Liên hệ</th><th>Hạn thẻ</th><th class="num">Đang mượn</th><th>Trạng thái</th><th></th></tr></thead>
             <tbody>
               <c:if test="${empty pg.items}"><tr><td colspan="8" class="muted" style="text-align:center;padding:40px">Không có độc giả nào khớp bộ lọc.</td></tr></c:if>
               <c:forEach items="${pg.items}" var="r">
                 <tr>
                   <td><div class="row"><span class="avatar" style="--h:${r.hue}">${r.initials}</span><div><a class="strong" href="${ctx}/admin/readers/${r.id}"><c:out value="${r.name}"/></a><div class="tiny muted"><c:out value="${r.faculty}"/><c:if test="${not empty r.className}">, <c:out value="${r.className}"/></c:if></div></div></div></td>
-                  <td class="mono strong small">${r.code}</td>
+                  <td class="small"><div class="mono strong">${r.code}</div><c:if test="${not empty r.studentCode}"><div class="tiny muted mono" title="${r.studentCodeLabel}">${r.studentCode}</div></c:if></td>
                   <td class="small"><c:out value="${r.type}"/></td>
                   <td class="small"><div><c:out value="${r.email}"/></div><div class="muted"><c:out value="${r.phone}"/></div></td>
                   <td class="mono small">${r.expiryDate}</td>
@@ -85,11 +85,16 @@
     <div class="modal-head"><h2 class="h3">Cấp thẻ thư viện mới</h2><button class="btn btn-ghost btn-icon btn-sm" type="button" data-close aria-label="Đóng"><i data-lucide="x"></i></button></div>
     <div class="modal-body form-grid">
       <div class="field span-2"><label class="label" for="rName">Họ và tên</label><input class="input" id="rName" name="name" required></div>
-      <div class="field"><label class="label" for="rType">Đối tượng</label><select class="select" id="rType" name="type"><option>Sinh viên</option><option>Giảng viên</option></select></div>
-      <div class="field"><label class="label" for="rClass">Lớp</label><input class="input" id="rClass" name="className" placeholder="66K-CNTT"></div>
+      <div class="field"><label class="label" for="rType">Đối tượng</label><select class="select" id="rType" name="type"><option>Sinh viên</option><option>Giảng viên</option><option>Cán bộ</option></select></div>
+      <div class="field"><label class="label" for="rStudentCode">Mã sinh viên / cán bộ</label><input class="input mono" id="rStudentCode" name="studentCode" maxlength="20" pattern="[A-Za-z0-9]{4,20}" placeholder="235748020001" data-required-if="#rType=Sinh viên" required></div>
+      <div class="field"><label class="label" for="rGender">Giới tính</label><select class="select" id="rGender" name="gender"><option value="">Chưa cập nhật</option><option>Nam</option><option>Nữ</option><option>Khác</option></select></div>
+      <div class="field"><label class="label" for="rBirth">Ngày sinh</label><input class="input" id="rBirth" name="birthDate" type="date"></div>
       <div class="field span-2"><label class="label" for="rEmail">Email</label><input class="input" id="rEmail" name="email" type="email" required></div>
       <div class="field"><label class="label" for="rPhone">Số điện thoại</label><input class="input" id="rPhone" name="phone"></div>
-      <div class="field"><label class="label" for="rFaculty">Khoa</label><input class="input" id="rFaculty" name="faculty"></div>
+      <div class="field"><label class="label" for="rClass">Lớp</label><input class="input" id="rClass" name="className" placeholder="66K-CNTT"></div>
+      <div class="field span-2"><label class="label" for="rFaculty">Khoa</label><input class="input" id="rFaculty" name="faculty" list="rFacultyList"></div>
+      <div class="field span-2"><label class="label" for="rAddress">Địa chỉ</label><input class="input" id="rAddress" name="address" maxlength="255"></div>
+      <datalist id="rFacultyList"><c:forEach items="${faculties}" var="f"><option value="${f}"></option></c:forEach></datalist>
       <p class="hint span-2">Mã thẻ được cấp tự động và gửi kèm mã QR qua email cho độc giả.</p>
     </div>
     <div class="modal-foot"><button class="btn" type="button" data-close>Hủy</button><button class="btn btn-primary" type="submit">Cấp thẻ</button></div>

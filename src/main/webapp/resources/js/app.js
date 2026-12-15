@@ -261,3 +261,18 @@
     VLib.icons();
   });
 })();
+
+/* Sprint 5: ô bắt buộc tùy theo ô khác, ví dụ data-required-if="#rType=Sinh viên"
+   (mã sinh viên chỉ bắt buộc với sinh viên; máy chủ vẫn kiểm tra lại). */
+(function () {
+  function sync(input) {
+    var rule = input.getAttribute('data-required-if'), i = rule.indexOf('=');
+    var src = document.querySelector(rule.slice(0, i));
+    if (src) input.required = src.value === rule.slice(i + 1);
+  }
+  document.querySelectorAll('[data-required-if]').forEach(function (input) {
+    var src = document.querySelector(input.getAttribute('data-required-if').split('=')[0]);
+    if (src) src.addEventListener('change', function () { sync(input); });
+    sync(input);
+  });
+})();

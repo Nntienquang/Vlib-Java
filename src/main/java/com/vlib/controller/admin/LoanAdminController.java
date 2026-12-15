@@ -74,11 +74,12 @@ public class LoanAdminController {
     }
 
     @PostMapping("/{id}/return")
-    public String returnLoan(@PathVariable long id, @RequestParam(defaultValue = "/admin/loans") String back, RedirectAttributes ra) {
+    public String returnLoan(@PathVariable long id, @RequestParam(defaultValue = "/admin/loans") String back,
+                             jakarta.servlet.http.HttpSession session, RedirectAttributes ra) {
         return act(ra, back, () -> {
             Loan l = lib.loan(id);
             if (l == null || l.getReturnOn() != null) throw new IllegalStateException("Phiếu #" + id + " không còn mở.");
-            lib.returnLoan(id);
+            lib.returnLoan(id, actor(session));
             Loan after = lib.loan(id);
             long owed = after == null ? 0 : after.getFineOwed();
             return "Đã nhận trả phiếu #" + id + (owed > 0 ? ", phí trễ " + after.getFineOwedText() + " (bấm Thu phí khi độc giả nộp)." : ".");
@@ -93,8 +94,9 @@ public class LoanAdminController {
 
     /** Báo mất sách (US-34). */
     @PostMapping("/{id}/lost")
-    public String lost(@PathVariable long id, @RequestParam(defaultValue = "/admin/loans") String back, RedirectAttributes ra) {
-        return act(ra, back, () -> lib.markLost(id));
+    public String lost(@PathVariable long id, @RequestParam(defaultValue = "/admin/loans") String back,
+                       jakarta.servlet.http.HttpSession session, RedirectAttributes ra) {
+        return act(ra, back, () -> lib.markLost(id, actor(session)));
     }
 
     /** Thu phí (US-33). amount trống = thu đủ. */
@@ -123,11 +125,13 @@ public class LoanAdminController {
                                          @RequestParam(defaultValue = "") String from, @RequestParam(defaultValue = "") String to) {
         XlsxWriter x = new XlsxWriter();
         XlsxWriter.Sheet sh = x.sheet("Phiếu mượn", List.of("Số phiếu", "Mã thẻ", "Độc giả", "Mã bản sao", "Sách",
-                "Ngày mượn", "Hạn trả", "Ngày trả", "Trạng thái", "Số ngày trễ", "Phí (đồng)", "Đã thu (đồng)", "Còn nợ (đồng)"));
+                "Ngày mượn", "Hạn trả", "Ngày trả", "Trạng thái", "Số ngày trễ", "Phí (đồng)", "Đã thu (đồng)", "Còn nợ (đồng)",
+                "Người cho mượn", "Người nhận trả"));
         for (Loan l : lib.pageLoans(status, q, parse(from), parse(to), 1, 100_000).getItems()) {
             String st = switch (l.getStatus()) { case Loan.OVERDUE -> "Quá hạn"; case Loan.RETURNED -> l.isLost() ? "Báo mất" : "Đã trả"; default -> "Đang mượn"; };
             sh.row(l.getId(), l.getReader().getCode(), l.getReader().getName(), l.getCopyCode(), l.getBook().getTitle(),
-                    l.getBorrowDate(), l.getDueDate(), l.getReturnDate(), st, l.getOverdueDays(), l.getFine(), l.getPaid(), l.getFineOwed());
+                    l.getBorrowDate(), l.getDueDate(), l.getReturnDate(), st, l.getOverdueDays(), l.getFine(), l.getPaid(), l.getFineOwed(),
+                    l.getIssuedBy(), l.getReturnedBy());
         }
         return Download.xlsx("phieu-muon", x);
     }
@@ -149,5 +153,10 @@ public class LoanAdminController {
     static String safeBack(String back) {
         if (back == null || !back.startsWith("/admin/") || back.contains("//") || back.contains("\r") || back.contains("\n")) return "/admin/loans";
         return back;
+    }
+
+    private static String actor(jakarta.servlet.http.HttpSession session) {
+        Object u = session.getAttribute("user");
+        return u instanceof com.vlib.model.SessionUser su ? su.getUsername() : null;
     }
 }

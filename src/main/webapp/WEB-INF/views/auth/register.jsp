@@ -36,14 +36,29 @@
         </div>
         <div class="field">
           <label class="label" for="studentCode">Mã sinh viên / cán bộ</label>
-          <input class="input" id="studentCode" name="studentCode" value="<c:out value='${param.studentCode}'/>" required>
+          <input class="input${not empty errors.studentCode ? ' invalid' : ''}" id="studentCode" name="studentCode" value="<c:out value='${param.studentCode}'/>"
+                 maxlength="20" pattern="[A-Za-z0-9]{4,20}" placeholder="235748020001" data-required-if="#type=Sinh viên" required>
+          <c:if test="${not empty errors.studentCode}"><span class="field-error">${fn:escapeXml(errors.studentCode)}</span></c:if>
         </div>
         <div class="field">
           <label class="label" for="type">Đối tượng</label>
           <select class="select" id="type" name="type">
             <option>Sinh viên</option>
             <option ${param.type == 'Giảng viên' ? 'selected' : ''}>Giảng viên</option>
+            <option ${param.type == 'Cán bộ' ? 'selected' : ''}>Cán bộ</option>
           </select>
+        </div>
+        <div class="field">
+          <label class="label" for="gender">Giới tính</label>
+          <select class="select${not empty errors.gender ? ' invalid' : ''}" id="gender" name="gender">
+            <option value="">Không muốn nêu</option>
+            <c:forEach items="${['Nam','Nữ','Khác']}" var="g"><option ${param.gender == g ? 'selected' : ''}>${g}</option></c:forEach>
+          </select>
+        </div>
+        <div class="field">
+          <label class="label" for="birthDate">Ngày sinh</label>
+          <input class="input${not empty errors.birthDate ? ' invalid' : ''}" id="birthDate" name="birthDate" type="date" value="<c:out value='${param.birthDate}'/>">
+          <c:if test="${not empty errors.birthDate}"><span class="field-error">${fn:escapeXml(errors.birthDate)}</span></c:if>
         </div>
         <div class="field span-2">
           <label class="label" for="email">Email</label>
@@ -59,11 +74,7 @@
         <div class="field">
           <label class="label" for="faculty">Khoa</label>
           <select class="select" id="faculty" name="faculty">
-            <option>Công nghệ thông tin</option>
-            <option>Kinh tế</option>
-            <option>Ngoại ngữ</option>
-            <option>Sư phạm Ngữ văn</option>
-            <option>Khoa học tự nhiên</option>
+            <c:forEach items="${faculties}" var="f"><option ${param.faculty == f ? 'selected' : ''}>${f}</option></c:forEach>
           </select>
         </div>
         <div class="field">

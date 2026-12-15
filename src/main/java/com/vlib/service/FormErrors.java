@@ -59,6 +59,30 @@ public class FormErrors {
         if (value != null && !value.isBlank() && !PHONE.matcher(value.trim()).matches()) add(field, "Số điện thoại không hợp lệ.");
     }
 
+    /** Ngày sinh (yyyy-MM-dd, có thể bỏ trống): không ở tương lai, tuổi từ 10 đến 100. */
+    public void birthDate(String field, String value) {
+        if (value == null || value.isBlank()) return;
+        java.time.LocalDate d;
+        try { d = java.time.LocalDate.parse(value.trim()); } catch (java.time.format.DateTimeParseException e) {
+            add(field, "Ngày sinh không đúng định dạng."); return;
+        }
+        java.time.LocalDate today = java.time.LocalDate.now();
+        if (d.isAfter(today.minusYears(10)) || d.isBefore(today.minusYears(100)))
+            add(field, "Ngày sinh không hợp lệ (tuổi phải từ 10 đến 100).");
+    }
+
+    /** Giới tính: bỏ trống hoặc Nam / Nữ / Khác. */
+    public void gender(String field, String value) {
+        if (value != null && !value.isBlank() && !java.util.List.of("Nam", "Nữ", "Khác").contains(value.trim()))
+            add(field, "Giới tính không hợp lệ.");
+    }
+
+    /** Mã sinh viên / mã cán bộ / mã nhân viên: 4–20 ký tự chữ không dấu và số. */
+    public void code(String field, String value, String label) {
+        if (value != null && !value.isBlank() && !value.trim().matches("[A-Za-z0-9]{4,20}"))
+            add(field, label + " gồm 4–20 chữ cái không dấu hoặc chữ số.");
+    }
+
     public void range(String field, Integer value, int min, int max, String label) {
         if (value == null) return;
         if (value < min || value > max) add(field, label + " phải từ " + min + " đến " + max + ".");

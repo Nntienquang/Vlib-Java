@@ -9,6 +9,7 @@
 <main class="container">
   <div class="page-head">
     <h1 class="h1">Tra cứu sách</h1>
+    <c:forEach items="${categoryCounts}" var="cc"><c:if test="${cat == cc.slug and not empty cc.description}"><p class="muted"><c:out value="${cc.name}"/>: <c:out value="${cc.description}"/></p></c:if></c:forEach>
     <form class="hero-search" action="${ctx}/books" method="get" role="search" style="max-width:720px;margin-top:20px">
       <i data-lucide="search"></i>
       <input name="q" value="<c:out value='${q}'/>" placeholder="Tên sách, tác giả hoặc ISBN" aria-label="Tìm sách">
@@ -24,7 +25,7 @@
         <div class="filter-list">
           <a href="${ctx}/books?q=${fn:escapeXml(q)}&sort=${fn:escapeXml(sort)}" class="${empty cat ? 'active' : ''}"><span>Tất cả</span><span class="muted">${totalAll}</span></a>
           <c:forEach items="${categoryCounts}" var="cc">
-            <a href="${ctx}/books?cat=${cc.slug}&q=${fn:escapeXml(q)}&sort=${fn:escapeXml(sort)}" class="${cat == cc.slug ? 'active' : ''}"><span>${fn:escapeXml(cc.name)}</span><span class="muted">${cc.count}</span></a>
+            <a href="${ctx}/books?cat=${cc.slug}&q=${fn:escapeXml(q)}&sort=${fn:escapeXml(sort)}" class="${cat == cc.slug ? 'active' : ''}" title="${fn:escapeXml(cc.description)}"><span>${fn:escapeXml(cc.name)}</span><span class="muted">${cc.count}</span></a>
           </c:forEach>
         </div>
       </div>

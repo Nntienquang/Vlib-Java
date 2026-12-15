@@ -152,6 +152,8 @@ public class BookAdminController {
         e.maxLength("shelf", f.getShelf(), 20, "Vị trí kệ");
         e.maxLength("publisher", f.getPublisher(), 150, "Nhà xuất bản");
         e.maxLength("description", f.getDescription(), 5000, "Tóm tắt");
+        if (f.getLanguage() != null && !f.getLanguage().isBlank() && !Book.LANGUAGES.contains(f.getLanguage()))
+            e.add("language", "Ngôn ngữ không hợp lệ.");
         if (f.getPrice() < 0) e.add("price", "Giá không được âm.");
         if (f.getPrice() > 100_000_000) e.add("price", "Giá tối đa 100.000.000 đ.");
         return e;
@@ -164,6 +166,7 @@ public class BookAdminController {
         model.addAttribute("authorNames", lib.authorNames());       // gợi ý khi gõ tác giả
         model.addAttribute("publisherNames", lib.publisherNames()); // gợi ý khi gõ nhà xuất bản
         model.addAttribute("formAction", action);
+        model.addAttribute("languages", Book.LANGUAGES);
         if (errors != null) {
             model.addAttribute("errors", errors.getMap());
             model.addAttribute("toast", "Có " + errors.getMap().size() + " ô cần sửa trước khi lưu.");
@@ -178,10 +181,10 @@ public class BookAdminController {
                                          @RequestParam(defaultValue = "") String sort) {
         XlsxWriter x = new XlsxWriter();
         XlsxWriter.Sheet sh = x.sheet("Đầu sách", List.of("Mã", "ISBN", "Tên sách", "Tác giả", "Chủ đề", "Nhà xuất bản",
-                "Năm", "Số trang", "Giá (đồng)", "Số bản", "Còn trên kệ", "Lượt mượn", "Kệ"));
+                "Năm", "Số trang", "Giá (đồng)", "Số bản", "Còn trên kệ", "Lượt mượn", "Kệ", "Ngôn ngữ"));
         for (Book b : lib.pageBooks(q, cat, sort, false, 1, 100_000).getItems()) {
             sh.row(b.getId(), b.getIsbn(), b.getTitle(), b.getAuthor(), b.getCategoryName(), b.getPublisher(),
-                    b.getYear(), b.getPages(), b.getPrice(), b.getTotalCopies(), b.getAvailableCopies(), b.getBorrowCount(), b.getShelf());
+                    b.getYear(), b.getPages(), b.getPrice(), b.getTotalCopies(), b.getAvailableCopies(), b.getBorrowCount(), b.getShelf(), b.getLanguage());
         }
         return Download.xlsx("dau-sach", x);
     }

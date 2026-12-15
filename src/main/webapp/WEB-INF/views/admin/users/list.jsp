@@ -1,5 +1,5 @@
 <%@ include file="/WEB-INF/views/common/init.jspf" %>
-<%-- Quản lý người dùng (chỉ ADMIN). Model: pg (PageResult<UserAccount>), pageBase, counts, q, role --%>
+<%-- Quản lý người dùng (chỉ ADMIN). Model: pg (PageResult<UserAccount>, kèm mã NV, email, SĐT, chức vụ), pageBase, counts, q, role --%>
 <c:set var="pageTitle" value="Người dùng" />
 <c:set var="nav" value="users" />
 <%@ include file="/WEB-INF/views/common/head.jspf" %>
@@ -14,7 +14,7 @@
           <h1 class="h1">Người dùng</h1>
           <p class="muted">${counts.all} tài khoản: ${counts.admin} quản trị viên, ${counts.librarian} thủ thư, ${counts.reader} độc giả.</p>
         </div>
-        <button class="btn btn-primary" type="button" data-open="#staffModal"><i data-lucide="user-plus"></i>Tạo tài khoản thủ thư</button>
+        <button class="btn btn-primary" type="button" data-open="#staffModal"><i data-lucide="user-plus"></i>Tạo tài khoản nhân viên</button>
       </div>
 
       <div class="panel">
@@ -27,15 +27,15 @@
           </div>
           <div class="input-icon">
             <i data-lucide="search"></i>
-            <input class="input" name="q" value="<c:out value='${q}'/>" placeholder="Tên đăng nhập, họ tên, mã thẻ">
+            <input class="input" name="q" value="<c:out value='${q}'/>" placeholder="Tên đăng nhập, họ tên, mã NV, mã thẻ, email">
             <input type="hidden" name="role" value="${fn:escapeXml(role)}">
           </div>
         </form>
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th>Người dùng</th><th>Tên đăng nhập</th><th>Vai trò</th><th>Trạng thái</th><th></th></tr></thead>
+            <thead><tr><th style="min-width:250px">Người dùng</th><th>Liên hệ</th><th>Vai trò</th><th>Đăng nhập gần nhất</th><th>Trạng thái</th><th></th></tr></thead>
             <tbody>
-              <c:if test="${empty pg.items}"><tr><td colspan="5" class="muted" style="text-align:center;padding:40px">Không có tài khoản nào khớp bộ lọc.</td></tr></c:if>
+              <c:if test="${empty pg.items}"><tr><td colspan="6" class="muted" style="text-align:center;padding:40px">Không có tài khoản nào khớp bộ lọc.</td></tr></c:if>
               <c:forEach items="${pg.items}" var="u">
                 <tr>
                   <td>
@@ -43,11 +43,12 @@
                       <span class="avatar" style="--h:${u.hue}">${u.initials}</span>
                       <div>
                         <div class="strong"><c:out value="${u.fullName}"/><c:if test="${u.username == user.username}"> <span class="badge badge-info plain">Bạn</span></c:if></div>
-                        <c:if test="${not empty u.readerCode}"><div class="tiny muted mono">Thẻ ${u.readerCode}</div></c:if>
+                        <div class="tiny muted"><span class="mono"><c:out value="${u.username}"/></span><c:if test="${not empty u.readerCode and u.readerCode != u.username}"> · Thẻ ${u.readerCode}</c:if></div>
+                        <c:if test="${not empty u.staffCode}"><div class="tiny muted"><span class="mono">${u.staffCode}</span><c:if test="${not empty u.position}"> · <c:out value="${u.position}"/></c:if></div></c:if>
                       </div>
                     </div>
                   </td>
-                  <td class="mono small"><c:out value="${u.username}"/></td>
+                  <td class="small"><div><c:out value="${u.email}"/></div><div class="muted"><c:out value="${u.phone}"/></div></td>
                   <td>
                     <c:choose>
                       <c:when test="${u.role == 'READER' or u.username == user.username}">
@@ -63,13 +64,16 @@
                       </c:otherwise>
                     </c:choose>
                   </td>
+                  <td class="small ${empty u.lastLoginAt ? 'muted' : 'mono'}">${empty u.lastLoginAt ? 'Chưa đăng nhập' : u.lastLoginAt}</td>
                   <td><span class="badge ${u.locked ? 'badge-danger' : 'badge-success'}">${u.locked ? 'Bị khóa' : 'Hoạt động'}</span></td>
                   <td>
                     <c:if test="${u.username != user.username}">
                       <div class="row" style="gap:2px;justify-content:flex-end">
                         <c:if test="${u.role != 'READER'}">
-                          <button class="btn btn-ghost btn-icon btn-sm" type="button" title="Sửa họ tên" aria-label="Sửa họ tên ${fn:escapeXml(u.username)}"
-                                  data-edit-user="${u.id}" data-username="<c:out value='${u.username}'/>" data-name="<c:out value='${u.fullName}'/>"><i data-lucide="pencil"></i></button>
+                          <button class="btn btn-ghost btn-icon btn-sm" type="button" title="Sửa thông tin" aria-label="Sửa thông tin ${fn:escapeXml(u.username)}"
+                                  data-edit-user="${u.id}" data-username="<c:out value='${u.username}'/>" data-code="${u.staffCode}" data-name="<c:out value='${u.fullName}'/>"
+                                  data-email="<c:out value='${u.email}'/>" data-phone="<c:out value='${u.phone}'/>" data-gender="<c:out value='${u.gender}'/>"
+                                  data-birth="${u.birthDate}" data-position="<c:out value='${u.position}'/>"><i data-lucide="pencil"></i></button>
                         </c:if>
                         <c:if test="${u.role == 'READER'}">
                           <a class="btn btn-ghost btn-icon btn-sm" href="${ctx}/admin/readers/${u.readerId}" title="Sửa ở trang Độc giả" aria-label="Mở hồ sơ độc giả ${fn:escapeXml(u.username)}"><i data-lucide="pencil"></i></a>
@@ -106,23 +110,34 @@
 
 <dialog class="modal" id="staffModal">
   <form action="${ctx}/admin/users" method="post" data-validate>
-    <div class="modal-head"><h2 class="h3">Tạo tài khoản</h2><button class="btn btn-ghost btn-icon btn-sm" type="button" data-close aria-label="Đóng"><i data-lucide="x"></i></button></div>
+    <div class="modal-head"><h2 class="h3">Tạo tài khoản nhân viên</h2><button class="btn btn-ghost btn-icon btn-sm" type="button" data-close aria-label="Đóng"><i data-lucide="x"></i></button></div>
     <div class="modal-body form-grid">
       <div class="field span-2"><label class="label" for="sFullName">Họ và tên</label><input class="input" id="sFullName" name="fullName" maxlength="100" required></div>
       <div class="field"><label class="label" for="sUsername">Tên đăng nhập</label><input class="input" id="sUsername" name="username" pattern="[A-Za-z0-9._\-]{3,30}" placeholder="thuthu2" required></div>
       <div class="field"><label class="label" for="sRole">Vai trò</label><select class="select" id="sRole" name="role"><option value="LIBRARIAN">Thủ thư</option><option value="ADMIN">Quản trị viên</option></select></div>
-      <p class="hint span-2">Hệ thống tạo mật khẩu tạm 8 ký tự và hiện một lần sau khi lưu. Người dùng nên đổi mật khẩu ngay lần đăng nhập đầu.</p>
+      <div class="field"><label class="label" for="sEmail">Email công việc</label><input class="input" id="sEmail" name="email" type="email" maxlength="150" placeholder="ten@vlib.edu.vn" required></div>
+      <div class="field"><label class="label" for="sPhone">Số điện thoại</label><input class="input" id="sPhone" name="phone" inputmode="tel"></div>
+      <div class="field"><label class="label" for="sGender">Giới tính</label><select class="select" id="sGender" name="gender"><option value="">Chưa cập nhật</option><option>Nam</option><option>Nữ</option><option>Khác</option></select></div>
+      <div class="field"><label class="label" for="sBirth">Ngày sinh</label><input class="input" id="sBirth" name="birthDate" type="date"></div>
+      <div class="field span-2"><label class="label" for="sPosition">Chức vụ</label><input class="input" id="sPosition" name="position" maxlength="60" list="positionList" placeholder="Thủ thư lưu thông"></div>
+      <p class="hint span-2">Mã nhân viên (NV0003…) được cấp tự động. Hệ thống tạo mật khẩu tạm 8 ký tự và hiện một lần sau khi lưu; email dùng để lấy lại mật khẩu.</p>
     </div>
     <div class="modal-foot"><button class="btn" type="button" data-close>Hủy</button><button class="btn btn-primary" type="submit">Tạo tài khoản</button></div>
   </form>
 </dialog>
+<datalist id="positionList"><option value="Trưởng thư viện"></option><option value="Phó trưởng thư viện"></option><option value="Thủ thư lưu thông"></option><option value="Thủ thư biên mục"></option><option value="Cán bộ kỹ thuật"></option></datalist>
 
 <dialog class="modal" id="editUserModal">
   <form method="post" id="editUserForm" data-validate>
     <div class="modal-head"><h2 class="h3">Sửa tài khoản <span class="mono" id="euUsername"></span></h2><button class="btn btn-ghost btn-icon btn-sm" type="button" data-close aria-label="Đóng"><i data-lucide="x"></i></button></div>
-    <div class="modal-body stack">
-      <div class="field"><label class="label" for="euFullName">Họ và tên</label><input class="input" id="euFullName" name="fullName" maxlength="100" required></div>
-      <p class="hint">Tên đăng nhập không đổi được. Vai trò đổi ngay ở cột Vai trò.</p>
+    <div class="modal-body form-grid">
+      <div class="field span-2"><label class="label" for="euFullName">Họ và tên</label><input class="input" id="euFullName" name="fullName" maxlength="100" required></div>
+      <div class="field"><label class="label" for="euEmail">Email công việc</label><input class="input" id="euEmail" name="email" type="email" maxlength="150" required></div>
+      <div class="field"><label class="label" for="euPhone">Số điện thoại</label><input class="input" id="euPhone" name="phone" inputmode="tel"></div>
+      <div class="field"><label class="label" for="euGender">Giới tính</label><select class="select" id="euGender" name="gender"><option value="">Chưa cập nhật</option><option>Nam</option><option>Nữ</option><option>Khác</option></select></div>
+      <div class="field"><label class="label" for="euBirth">Ngày sinh</label><input class="input" id="euBirth" name="birthDate" type="date"></div>
+      <div class="field span-2"><label class="label" for="euPosition">Chức vụ</label><input class="input" id="euPosition" name="position" maxlength="60" list="positionList"></div>
+      <p class="hint span-2">Mã nhân viên <span class="mono" id="euCode"></span> và tên đăng nhập không đổi được. Vai trò đổi ngay ở cột Vai trò.</p>
     </div>
     <div class="modal-foot"><button class="btn" type="button" data-close>Hủy</button><button class="btn btn-primary" type="submit">Lưu</button></div>
   </form>
@@ -135,7 +150,13 @@
       var d = btn.dataset;
       document.getElementById('editUserForm').action = VLIB.ctx + '/admin/users/' + d.editUser;
       document.getElementById('euUsername').textContent = d.username;
+      document.getElementById('euCode').textContent = d.code || '';
       document.getElementById('euFullName').value = d.name;
+      document.getElementById('euEmail').value = d.email || '';
+      document.getElementById('euPhone').value = d.phone || '';
+      document.getElementById('euGender').value = d.gender || '';
+      document.getElementById('euBirth').value = d.birth || '';
+      document.getElementById('euPosition').value = d.position || '';
       document.getElementById('editUserModal').showModal();
     });
   });

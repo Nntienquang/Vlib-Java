@@ -61,4 +61,22 @@ class FormErrorsTest {
         e.add("x", "Lỗi 1").add("x", "Lỗi 2");
         assertEquals("Lỗi 1", e.getMap().get("x"));
     }
+
+    @Test
+    void ngaySinhGioiTinhVaMaSinhVien() {
+        FormErrors e = new FormErrors();
+        e.birthDate("ok", "2005-04-30");
+        e.birthDate("trong", "");
+        e.gender("g", "Nữ");
+        e.code("sv", "235748020001", "Mã sinh viên");
+        assertFalse(e.hasAny(), e.getMap().toString());
+
+        e.birthDate("tuongLai", java.time.LocalDate.now().plusDays(1).toString());
+        e.birthDate("sai", "30/04/2005");
+        e.birthDate("quaGia", "1900-01-01");
+        e.gender("g2", "X");
+        e.code("sv2", "ab", "Mã sinh viên");
+        e.code("sv3", "QA 123", "Mã sinh viên");
+        assertEquals(6, e.getMap().size(), e.getMap().toString());
+    }
 }

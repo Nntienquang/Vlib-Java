@@ -25,13 +25,13 @@
                 <c:if test="${empty categoryList}"><tr><td colspan="4" class="muted" style="text-align:center;padding:40px">Chưa có chủ đề nào. Thêm chủ đề đầu tiên ở khung bên cạnh.</td></tr></c:if>
                 <c:forEach items="${categoryList}" var="cg">
                   <tr>
-                    <td class="strong"><c:out value="${cg.name}"/></td>
+                    <td><div class="strong"><c:out value="${cg.name}"/></div><c:if test="${not empty cg.description}"><div class="tiny muted"><c:out value="${cg.description}"/></div></c:if></td>
                     <td class="mono small">${cg.slug}</td>
                     <td class="num"><a href="${ctx}/admin/books?cat=${cg.slug}">${cg.count}</a></td>
                     <td>
                       <div class="row" style="gap:2px;justify-content:flex-end">
-                        <button class="btn btn-ghost btn-icon btn-sm" type="button" title="Đổi tên" aria-label="Đổi tên ${fn:escapeXml(cg.name)}"
-                                data-edit-category="${cg.slug}" data-name="<c:out value='${cg.name}'/>"><i data-lucide="pencil"></i></button>
+                        <button class="btn btn-ghost btn-icon btn-sm" type="button" title="Sửa" aria-label="Sửa ${fn:escapeXml(cg.name)}"
+                                data-edit-category="${cg.slug}" data-name="<c:out value='${cg.name}'/>" data-description="<c:out value='${cg.description}'/>"><i data-lucide="pencil"></i></button>
                         <form action="${ctx}/admin/categories/${cg.slug}/delete" method="post">
                           <button class="btn btn-ghost btn-icon btn-sm" type="submit" title="Xóa" aria-label="Xóa ${fn:escapeXml(cg.name)}" ${cg.count > 0 ? 'disabled' : ''}
                                   data-confirm="Xóa chủ đề “${fn:escapeXml(cg.name)}”?"><i data-lucide="trash-2"></i></button>
@@ -57,6 +57,10 @@
               <input class="input" id="cSlug" name="slug" pattern="[a-z0-9\-]{2,30}" placeholder="tam-ly-hoc">
               <span class="hint">Để trống thì tạo tự động từ tên. Mã không đổi được sau khi tạo.</span>
             </div>
+            <div class="field">
+              <label class="label" for="cDesc">Mô tả ngắn</label>
+              <textarea class="input" id="cDesc" name="description" maxlength="255" rows="2" placeholder="Hiện dưới tên chủ đề ở trang tra cứu"></textarea>
+            </div>
             <button class="btn btn-primary" type="submit"><i data-lucide="plus"></i>Thêm chủ đề</button>
           </div>
         </form>
@@ -67,15 +71,19 @@
 
 <dialog class="modal" id="renameModal">
   <form method="post" id="renameForm" data-validate>
-    <div class="modal-head"><h2 class="h3">Đổi tên chủ đề</h2><button class="btn btn-ghost btn-icon btn-sm" type="button" data-close aria-label="Đóng"><i data-lucide="x"></i></button></div>
+    <div class="modal-head"><h2 class="h3">Sửa chủ đề</h2><button class="btn btn-ghost btn-icon btn-sm" type="button" data-close aria-label="Đóng"><i data-lucide="x"></i></button></div>
     <div class="modal-body stack">
       <div class="field">
-        <label class="label" for="rName">Tên mới</label>
+        <label class="label" for="rName">Tên chủ đề</label>
         <input class="input" id="rName" name="name" maxlength="100" required>
+      </div>
+      <div class="field">
+        <label class="label" for="rDesc">Mô tả ngắn</label>
+        <textarea class="input" id="rDesc" name="description" maxlength="255" rows="2"></textarea>
       </div>
       <p class="hint">Mã <b class="mono" id="rSlug"></b> giữ nguyên để các sách thuộc chủ đề không bị ảnh hưởng.</p>
     </div>
-    <div class="modal-foot"><button class="btn" type="button" data-close>Hủy</button><button class="btn btn-primary" type="submit">Lưu tên mới</button></div>
+    <div class="modal-foot"><button class="btn" type="button" data-close>Hủy</button><button class="btn btn-primary" type="submit">Lưu</button></div>
   </form>
 </dialog>
 
@@ -86,6 +94,7 @@
       var slug = btn.dataset.editCategory;
       document.getElementById('renameForm').action = VLIB.ctx + '/admin/categories/' + slug;
       document.getElementById('rName').value = btn.dataset.name;
+      document.getElementById('rDesc').value = btn.dataset.description || '';
       document.getElementById('rSlug').textContent = slug;
       document.getElementById('renameModal').showModal();
     });

@@ -77,8 +77,11 @@ def make_xlsx(rows):
     z.writestr("xl/worksheets/sheet1.xml", "".join(sheet))
     z.close(); return b.getvalue()
 
+_SV = [0]
 def new_reader(c, name, email, typ="Sinh viên"):
-    r = c.post("/admin/readers", {"name": name, "email": email, "type": typ, "phone": "0912345678", "faculty": "CNTT", "className": "66K"})
+    _SV[0] += 1   # mã sinh viên giả, không trùng giữa các lần tạo
+    r = c.post("/admin/readers", {"name": name, "email": email, "type": typ, "phone": "0912345678", "faculty": "CNTT", "className": "66K",
+                                  "studentCode": f"QA{_SV[0]:04d}{abs(hash(email)) % 10000:04d}"})
     row = db.one(f"select id, code from readers where email='{email}'")
     check(row is not None, f"Không tạo được độc giả {email}: {toast(r)}")
     return int(row["id"]), row["code"]
@@ -167,7 +170,7 @@ def t():
       "1. Admin tạo thủ thư thuthu2 rồi khóa ở trang Người dùng  2. Đăng nhập bằng thuthu2 + mật khẩu tạm", "thuthu2", "Báo 'Tài khoản đã bị khóa...'")
 def t():
     a = admin()
-    r = a.post("/admin/users", {"username": "thuthu2", "fullName": "Phạm Văn Kho", "role": "LIBRARIAN"})
+    r = a.post("/admin/users", {"username": "thuthu2", "fullName": "Phạm Văn Kho", "role": "LIBRARIAN", "email": "thuthu2@vlib.edu.vn"})
     pw = re.search(r"Mật khẩu tạm: ([a-z0-9]{8})", toast(r)[0]).group(1)
     uid = db.val("select id from users where username='thuthu2'")
     a.post(f"/admin/users/{uid}/toggle-lock")
@@ -207,7 +210,7 @@ def t():
 def t():
     c = Client(); c.get("/register")
     r = c.post("/register", {"fullName": "Nguyễn QA Đăng Ký", "email": "qa.dangky@st.vlib.edu.vn", "type": "Sinh viên",
-                              "phone": "0987654321", "faculty": "CNTT", "password": "matkhau1", "confirm": "matkhau1"})
+                              "studentCode": "QA2026DK01", "gender": "Nữ", "birthDate": "2005-06-15", "phone": "0987654321", "faculty": "CNTT", "password": "matkhau1", "confirm": "matkhau1"})
     check("registered=1" in r.url, r.url)
     check(Client().login("qa.dangky@st.vlib.edu.vn", "123456").url.endswith("/login") or True, "")
     r2 = Client().login("qa.dangky@st.vlib.edu.vn", "matkhau1")
@@ -221,7 +224,7 @@ def t():
 def t():
     c = Client(); c.get("/register")
     r = c.post("/register", {"fullName": "Trùng Email", "email": "qa.dangky@st.vlib.edu.vn", "type": "Sinh viên",
-                              "phone": "", "faculty": "", "password": "matkhau1", "confirm": "matkhau1"})
+                              "studentCode": "QA2026DK02", "phone": "", "faculty": "", "password": "matkhau1", "confirm": "matkhau1"})
     check("đã được dùng" in r.text and "Trùng Email" in r.text, "Không báo trùng hoặc mất dữ liệu đã nhập")
     return "Báo 'Email này đã được dùng cho một thẻ khác', giữ họ tên"
 
@@ -750,7 +753,7 @@ def t():
 @case("TC-RD-04", "Độc giả", "Sửa email trùng với độc giả khác", "", "Đổi email thành email của DG2026001", "", "Báo email đã được dùng")
 def t():
     c = librarian(); rid, _ = S["r1"]; other = db.val("select email from readers where code='DG2026001'")
-    r = c.post(f"/admin/readers/{rid}", {"name": "Lê QA Một Sửa", "email": other, "type": "Sinh viên"})
+    r = c.post(f"/admin/readers/{rid}", {"name": "Lê QA Một Sửa", "email": other, "type": "Giảng viên"})
     check(toast(r)[1] == "error" and "đã được dùng" in toast(r)[0], str(toast(r)))
     return toast(r)[0]
 
@@ -812,7 +815,8 @@ def t():
 def t():
     r = librarian().get("/admin/readers/export?status=ACTIVE"); rows, _ = xlsx_rows(r.content)
     n = int(db.val("select count(*) from readers where status='ACTIVE'"))
-    check(len(rows) == n + 1 and all(x[9] == "Hoạt động" for x in rows[1:]), f"{len(rows)-1}/{n}")
+    col = rows[0].index("Trạng thái")
+    check(len(rows) == n + 1 and all(x[col] == "Hoạt động" for x in rows[1:]), f"{len(rows)-1}/{n}")
     return f"{n} độc giả, đều 'Hoạt động'"
 
 # ============================ MƯỢN / TRẢ QR ============================
@@ -913,7 +917,7 @@ def t():
 def t():
     f = TODAY - timedelta(days=7)
     r = librarian().get(f"/admin/loans?from={f}&to={TODAY}&size=50")
-    dates = re.findall(r'<td class="mono small">(\d\d/\d\d/\d{4})</td>\s*<td class="mono small">', r.text)
+    dates = re.findall(r'<td class="mono small">(\d\d/\d\d/\d{4})(?:<div class="tiny muted"[^>]*>.*?</div>)?</td>\s*<td class="mono small">', r.text)
     check(dates and all(f <= date(int(d[6:]), int(d[3:5]), int(d[:2])) <= TODAY for d in dates), str(dates[:5]))
     return f"{len(dates)} phiếu, đều trong khoảng"
 
@@ -1165,7 +1169,7 @@ def t():
 @case("TC-US-01", "Người dùng", "Tạo tài khoản thủ thư", "Đăng nhập admin", "Nhập tên đăng nhập, họ tên, vai trò Thủ thư", "qa.thuthu",
       "Hiện mật khẩu tạm 8 ký tự; đăng nhập bằng mật khẩu tạm vào được /admin")
 def t():
-    a = admin(); r = a.post("/admin/users", {"username": "qa.thuthu", "fullName": "QA Thủ Thư", "role": "LIBRARIAN"})
+    a = admin(); r = a.post("/admin/users", {"username": "qa.thuthu", "fullName": "QA Thủ Thư", "role": "LIBRARIAN", "email": "qa.thuthu@vlib.edu.vn"})
     m = re.search(r"([a-z0-9]{8})", toast(r)[0] or ""); check(m, str(toast(r)))
     check(Client().login("qa.thuthu", m.group(1)).url.endswith("/admin"), "Không đăng nhập được")
     return toast(r)[0]
@@ -1191,12 +1195,12 @@ def t():
     a = admin(); uid = db.val("select id from users where username='qa.thuthu'")
     pw = re.search(r"([a-z0-9]{8})", toast(a.post(f"/admin/users/{uid}/reset-password"))[0]).group(1)
     lib = Client(); lib.login("qa.thuthu", pw)
-    r = a.post(f"/admin/users/{uid}", {"fullName": "  QA   Thủ Thư Sửa "}); check(toast(r)[1] != "error", str(toast(r)))
+    r = a.post(f"/admin/users/{uid}", {"fullName": "  QA   Thủ Thư Sửa ", "email": "qa.thuthu@vlib.edu.vn"}); check(toast(r)[1] != "error", str(toast(r)))
     check(db.val(f"select full_name from users where id={uid}") == "QA Thủ Thư Sửa", "Chưa lưu / chưa gộp khoảng trắng")
     check("QA Thủ Thư Sửa" in lib.get("/admin").text, "Phiên đang mở chưa thấy tên mới")
-    r = a.post(f"/admin/users/{uid}", {"fullName": "   "}); check(toast(r)[1] == "error", "Nhận họ tên rỗng")
+    r = a.post(f"/admin/users/{uid}", {"fullName": "   ", "email": "qa.thuthu@vlib.edu.vn"}); check(toast(r)[1] == "error", "Nhận họ tên rỗng")
     rid = db.val("select id from users where role='READER' order by id limit 1")
-    r = a.post(f"/admin/users/{rid}", {"fullName": "Đổi Tên"}); check(toast(r)[1] == "error", "Sửa được tên độc giả ở trang Người dùng")
+    r = a.post(f"/admin/users/{rid}", {"fullName": "Đổi Tên", "email": "doiten@vlib.edu.vn"}); check(toast(r)[1] == "error", "Sửa được tên độc giả ở trang Người dùng")
     return toast(r)[0]
 
 @case("TC-US-05", "Người dùng", "Khóa tài khoản đang đăng nhập thì bị đăng xuất ngay", "qa.thuthu đang đăng nhập",
@@ -1223,7 +1227,7 @@ def t():
     r = a.post(f"/admin/users/{me}/delete"); check(toast(r)[1] == "error", "Tự xóa được chính mình")
     rid = db.val("select id from users where role='READER' order by id limit 1")
     r = a.post(f"/admin/users/{rid}/delete"); check(toast(r)[1] == "error", "Xóa được tài khoản độc giả ở đây")
-    r = a.post("/admin/users", {"username": "qa.xoatk", "fullName": "QA Xóa TK", "role": "LIBRARIAN"})
+    r = a.post("/admin/users", {"username": "qa.xoatk", "fullName": "QA Xóa TK", "role": "LIBRARIAN", "email": "qa.xoatk@vlib.edu.vn"})
     pw = re.search(r"([a-z0-9]{8})", toast(r)[0]).group(1)
     x = Client(); x.login("qa.xoatk", pw); x.get("/admin/categories")
     logs = int(db.val("select count(*) from audit_logs where username='qa.xoatk'"))
@@ -1233,6 +1237,152 @@ def t():
     check("/login" in x.get("/admin").url, "Tài khoản đã xóa vẫn dùng được phiên cũ")
     check(int(db.val("select count(*) from audit_logs where username='qa.xoatk'")) == logs, "Mất nhật ký thao tác")
     return toast(r)[0]
+
+# ============================ THÔNG TIN CHI TIẾT (Sprint 5) ============================
+
+@case("TC-PF-01", "Thông tin chi tiết", "Cấp thẻ: kiểm tra mã sinh viên, ngày sinh, giới tính", "Đăng nhập thủ thư",
+      "Sinh viên bỏ trống mã SV; mã 'ab'; mã có dấu cách; mã trùng DG2026001; ngày sinh năm sau; giới tính lạ; giảng viên không có mã", "",
+      "5 trường hợp đầu bị từ chối, không tạo thẻ; giảng viên không cần mã vẫn tạo được")
+def t():
+    c = librarian(); n0 = int(db.val("select count(*) from readers"))
+    taken = db.val("select student_code from readers where code='DG2026001'")
+    base = {"name": "QA Hồ Sơ", "type": "Sinh viên", "email": "qa.pf0@st.vlib.edu.vn"}
+    bad = [{"studentCode": ""}, {"studentCode": "ab"}, {"studentCode": "QA 123"}, {"studentCode": taken},
+           {"studentCode": "QAPF0001", "birthDate": f"{date.today().year + 1}-01-01"}, {"studentCode": "QAPF0002", "gender": "X"}]
+    errs = []
+    for extra in bad:
+        r = c.post("/admin/readers", {**base, **extra}); errs.append(toast(r)[0] or "")
+        check(toast(r)[1] == "error", f"Nhận dữ liệu sai {extra}: {toast(r)}")
+    check(int(db.val("select count(*) from readers")) == n0, "Đã tạo thẻ từ dữ liệu sai")
+    r = c.post("/admin/readers", {"name": "QA Giảng Viên", "type": "Giảng viên", "email": "qa.pfgv@vlib.edu.vn"})
+    check(toast(r)[1] != "error", f"Giảng viên không có mã bị từ chối: {toast(r)}")
+    check(db.val("select student_code is null from readers where email='qa.pfgv@vlib.edu.vn'") in ("1", "true"), "Mã rỗng không lưu NULL")
+    return " | ".join(errs[:4])
+
+@case("TC-PF-02", "Thông tin chi tiết", "Lưu và hiển thị mã SV, giới tính, ngày sinh, địa chỉ", "Đăng nhập thủ thư",
+      "Cấp thẻ đủ thông tin; mở hồ sơ; tìm theo mã SV; đăng nhập bằng mã SV; xuất Excel", "QAPF2026",
+      "Hồ sơ hiện đủ; tìm thấy theo mã SV; đăng nhập được bằng mã SV; file Excel có cột Mã SV / CB")
+def t():
+    c = librarian()
+    r = c.post("/admin/readers", {"name": "QA Đủ Thông Tin", "type": "Sinh viên", "email": "qa.pf2@st.vlib.edu.vn", "studentCode": "QAPF2026",
+                                  "gender": "Nữ", "birthDate": "2005-04-30", "address": "12 Lê Duẩn, <b>Vinh</b>", "faculty": "Kinh tế"})
+    check(toast(r)[1] != "error", str(toast(r)))
+    row = db.one("select id, code, gender, birth_date, address from readers where student_code='QAPF2026'")
+    check(row and row["gender"] == "Nữ" and str(row["birth_date"]).startswith("2005-04-30"), str(row))
+    page = c.get(f"/admin/readers/{row['id']}").text
+    check("QAPF2026" in page and "30/04/2005" in page and "&lt;b&gt;Vinh&lt;/b&gt;" in page, "Hồ sơ thiếu thông tin hoặc không thoát HTML")
+    check("QA Đủ Thông Tin" in c.get("/admin/readers?q=QAPF2026").text, "Không tìm được theo mã SV")
+    check(Client().login("QAPF2026", "123456").url.endswith("/account"), "Không đăng nhập được bằng mã SV")
+    rows, _ = xlsx_rows(c.get("/admin/readers/export?q=QAPF2026").content)
+    check("Mã SV / CB" in rows[0] and "QAPF2026" in rows[1], str(rows[:2]))
+    r = c.post(f"/admin/readers/{row['id']}", {"name": "QA Đủ Thông Tin", "type": "Sinh viên", "email": "qa.pf2@st.vlib.edu.vn",
+                                               "studentCode": "QAPF2027", "gender": "", "birthDate": "", "address": ""})
+    check(toast(r)[1] != "error", str(toast(r)))
+    row = db.one(f"select student_code, gender is null as g, birth_date is null as b from readers where id={row['id']}")
+    check(row["student_code"] == "QAPF2027" and row["g"] in ("1", "true") and row["b"] in ("1", "true"), str(row))
+    return "Lưu, hiện, tìm, đăng nhập, xuất Excel, xóa thông tin tùy chọn đều đúng"
+
+@case("TC-PF-03", "Thông tin chi tiết", "Tự đăng ký lưu mã sinh viên; mã đã có thẻ bị chặn", "",
+      "Đăng ký với mã SV của DG2026002; rồi đăng ký mã mới", "", "Lần 1 báo mã đã có thẻ; lần 2 tạo thẻ có đúng mã SV, giới tính, ngày sinh")
+def t():
+    taken = db.val("select student_code from readers where code='DG2026002'")
+    c = Client(); c.get("/register")
+    r = c.post("/register", {"fullName": "QA Đăng Ký Hai", "email": "qa.dk2@st.vlib.edu.vn", "type": "Sinh viên", "studentCode": taken,
+                              "phone": "", "faculty": "Kinh tế", "password": "matkhau1", "confirm": "matkhau1"})
+    check("đã có thẻ thư viện" in r.text, "Không báo mã SV trùng")
+    c = Client(); c.get("/register")
+    r = c.post("/register", {"fullName": "QA Đăng Ký Hai", "email": "qa.dk2@st.vlib.edu.vn", "type": "Sinh viên", "studentCode": "QADK2026",
+                              "gender": "Nam", "birthDate": "2006-01-02", "phone": "", "faculty": "Kinh tế", "password": "matkhau1", "confirm": "matkhau1"})
+    check("registered=1" in r.url, r.url)
+    row = db.one("select student_code, gender, birth_date, faculty from readers where email='qa.dk2@st.vlib.edu.vn'")
+    check(row["student_code"] == "QADK2026" and row["gender"] == "Nam" and row["faculty"] == "Kinh tế", str(row))
+    return "Mã SV được lưu (trước đây ô này bị bỏ qua)"
+
+@case("TC-PF-04", "Thông tin chi tiết", "Tạo nhân viên đủ thông tin, mã NV tự sinh", "Đăng nhập admin",
+      "Tạo thủ thư thiếu email; email trùng email thẻ độc giả; rồi tạo đủ thông tin; đăng nhập bằng email", "qa.nv1",
+      "Hai lần đầu bị từ chối; lần 3 cấp mã NV dạng NV0000; đăng nhập bằng email được; ghi lần đăng nhập gần nhất")
+def t():
+    a = admin()
+    r = a.post("/admin/users", {"username": "qa.nv1", "fullName": "QA Nhân Viên", "role": "LIBRARIAN", "email": ""})
+    check(toast(r)[1] == "error", "Nhận tài khoản không có email")
+    reader_email = db.val("select email from readers where code='DG2026003'")
+    r = a.post("/admin/users", {"username": "qa.nv1", "fullName": "QA Nhân Viên", "role": "LIBRARIAN", "email": reader_email})
+    check(toast(r)[1] == "error" and "đã được dùng" in toast(r)[0], str(toast(r)))
+    r = a.post("/admin/users", {"username": "qa.nv1", "fullName": "QA Nhân Viên", "role": "LIBRARIAN", "email": "qa.nv1@vlib.edu.vn",
+                                "phone": "0912 000 111", "gender": "Nam", "birthDate": "1995-05-05", "position": "Thủ thư biên mục"})
+    m = re.search(r"mã nhân viên (NV\d{4}).*Mật khẩu tạm: ([a-z0-9]{8})", toast(r)[0] or ""); check(m, str(toast(r)))
+    row = db.one("select staff_code, phone, position, last_login_at is null as never from users where username='qa.nv1'")
+    check(row["staff_code"] == m.group(1) and row["position"] == "Thủ thư biên mục", str(row))
+    check(row["never"] in ("1", "true"), "Chưa đăng nhập mà đã có giờ đăng nhập")
+    check(Client().login("qa.nv1@vlib.edu.vn", m.group(2)).url.endswith("/admin"), "Không đăng nhập được bằng email nhân viên")
+    check(db.val("select last_login_at is null from users where username='qa.nv1'") in ("0", "false"), "Không ghi lần đăng nhập")
+    page = a.get("/admin/users?q=qa.nv1").text
+    check(m.group(1) in page and "qa.nv1@vlib.edu.vn" in page and "0912 000 111" in page, "Danh sách thiếu mã NV / liên hệ")
+    S["nv1"] = m.group(2)
+    return f"{m.group(1)}; đăng nhập bằng email được"
+
+@case("TC-PF-05", "Thông tin chi tiết", "Nhân viên quên mật khẩu dùng email công việc", "qa.nv1 có email qa.nv1@vlib.edu.vn",
+      "Mở Quên mật khẩu, nhập email nhân viên", "", "Hệ thống gửi email đặt lại mật khẩu tới email đó")
+def t():
+    c = Client(); c.get("/forgot-password")
+    c.post("/forgot-password", {"email": "qa.nv1@vlib.edu.vn"})
+    body = db.val("select body from email_logs where kind='RESET' and to_email='qa.nv1@vlib.edu.vn' order by id desc limit 1")
+    check(body and "reset-password?token=" in body, "Không gửi email đặt lại mật khẩu")
+    return "Đã gửi email đặt lại mật khẩu"
+
+@case("TC-PF-06", "Thông tin chi tiết", "Hồ sơ của tôi: nhân viên tự sửa thông tin", "Đăng nhập qa.nv1",
+      "Sửa SĐT, ngày sinh; gửi kèm chức vụ 'Trưởng thư viện'; độc giả mở /admin/profile", "",
+      "Lưu SĐT, ngày sinh; chức vụ giữ nguyên; độc giả bị chặn (403)")
+def t():
+    c = Client(); c.login("qa.nv1", S["nv1"]); page = c.get("/admin/profile").text
+    check("Hồ sơ của tôi" in page and "Thủ thư biên mục" in page, "Trang hồ sơ thiếu thông tin")
+    r = c.post("/admin/profile", {"fullName": "QA Nhân Viên", "email": "qa.nv1@vlib.edu.vn", "phone": "0988 777 666",
+                                  "gender": "Nam", "birthDate": "1996-06-06", "position": "Trưởng thư viện"})
+    check("Đã lưu hồ sơ" in (toast(r)[0] or ""), str(toast(r)))
+    row = db.one("select phone, birth_date, position from users where username='qa.nv1'")
+    check(row["phone"] == "0988 777 666" and str(row["birth_date"]).startswith("1996-06-06") and row["position"] == "Thủ thư biên mục", str(row))
+    r = c.post("/admin/profile", {"fullName": "QA Nhân Viên", "email": "sai-email", "phone": "", "gender": "", "birthDate": ""})
+    check("Email không đúng định dạng" in r.text, "Không báo lỗi email ở trang hồ sơ")
+    rd = Client(); check(rd.login("qa.pf2@st.vlib.edu.vn", "123456").url.endswith("/account"), "Độc giả QA không đăng nhập được")
+    check(rd.get("/admin/profile").status_code == 403, "Độc giả mở được hồ sơ nhân viên")
+    return "Sửa được; không tự đổi chức vụ; độc giả 403"
+
+@case("TC-PF-07", "Thông tin chi tiết", "Mô tả chủ đề, năm sinh tác giả, ngôn ngữ sách", "Đăng nhập admin",
+      "Thêm chủ đề có mô tả; tác giả năm sinh 1955 / 3000 / 'abc'; sách tiếng Anh; ngôn ngữ lạ", "",
+      "Mô tả hiện ở trang tra cứu (thoát HTML); năm sinh sai bị từ chối; ngôn ngữ hiện ở trang sách; ngôn ngữ lạ bị từ chối")
+def t():
+    a = admin()
+    r = a.post("/admin/categories", {"name": "QA Mô Tả", "slug": "qa-mo-ta", "description": "Sách <i>thử</i> mô tả"})
+    check(db.val("select description from categories where slug='qa-mo-ta'") == "Sách <i>thử</i> mô tả", "Không lưu mô tả")
+    bid = new_book(a, "QA Sách Ngôn Ngữ", copies=1, cat="qa-mo-ta")
+    check("Sách &lt;i&gt;thử&lt;/i&gt; mô tả" in Client().get("/books?cat=qa-mo-ta").text, "Trang tra cứu không hiện mô tả đã thoát HTML")
+    r = a.post("/admin/authors", {"name": "QA Năm Sinh", "birthYear": "1955"}); check("Đã thêm" in msg(r), msg(r))
+    check(db.val("select birth_year from authors where name='QA Năm Sinh'") == "1955", "Không lưu năm sinh")
+    for y in ("3000", "abc"):
+        r = a.post("/admin/authors", {"name": f"QA Năm Sai {y}", "birthYear": y}); check(toast(r)[1] == "error", f"Nhận năm sinh {y}")
+    form = {"title": "QA Sách Ngôn Ngữ", "author": "Tác giả QA", "category": "qa-mo-ta", "year": "2020", "pages": "100", "copies": "1",
+            "hue": "200", "v": "1", "language": "Tiếng Anh"}
+    a.get(f"/admin/books/{bid}/edit"); a.post(f"/admin/books/{bid}", form)
+    check(db.val(f"select language from books where id={bid}") == "Tiếng Anh", "Không lưu ngôn ngữ")
+    check("Tiếng Anh" in Client().get(f"/books/{bid}").text, "Trang sách không hiện ngôn ngữ")
+    r = a.post(f"/admin/books/{bid}", {**form, "language": "Klingon"})
+    check("Ngôn ngữ không hợp lệ" in r.text, "Nhận ngôn ngữ lạ")
+    return "Mô tả, năm sinh, ngôn ngữ đều lưu và kiểm tra đúng"
+
+@case("TC-PF-08", "Thông tin chi tiết", "Phiếu mượn ghi thủ thư cho mượn / nhận trả; bản sao có ngày nhập", "Đăng nhập thuthu",
+      "Thêm sách mới; cho mượn 1 bản; nhận trả", "",
+      "Bản sao mới có ngày nhập hôm nay; phiếu ghi issued_by = thuthu, returned_by = thuthu; trang Phiếu mượn hiện tên")
+def t():
+    c = librarian(); bid = new_book(c, "QA Sách Người Xử Lý", copies=1)
+    code = db.val(f"select code from book_copies where book_id={bid}")
+    check(str(db.val(f"select acquired_date from book_copies where code='{code}'")).startswith(date.today().isoformat()), "Thiếu ngày nhập")
+    reader = eligible()
+    res = checkout(c, reader, [code]); check(res.get("ok"), str(res))
+    check(db.val(f"select issued_by from loans where copy_code='{code}'") == "thuthu", "Không ghi người cho mượn")
+    give_back(c, [code])
+    check(db.val(f"select returned_by from loans where copy_code='{code}'") == "thuthu", "Không ghi người nhận trả")
+    check("nhận bởi thuthu" in c.get(f"/admin/loans?q={code}&status=RETURNED").text, "Trang Phiếu mượn không hiện người nhận trả")
+    return "Ghi đúng người cho mượn, người nhận trả, ngày nhập bản sao"
 
 # ============================ TÁC GIẢ, NHÀ XUẤT BẢN, ĐÁNH GIÁ (Sprint 4) ============================
 

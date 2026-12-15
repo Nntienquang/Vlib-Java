@@ -18,7 +18,8 @@ public class BookCopy {
     private String dueDate = "";      // hạn trả nếu đang được mượn
     private Long holdForReaderId;     // giữ cho độc giả nào (khi HOLD)
     private String condition = GOOD;  // tình trạng vật lý
-    private int loanCount;            // số lần đã được mượn (bản chưa từng mượn mới được xóa)
+    private int loanCount;
+    private String acquiredDate = "";  // ngày nhập kho dd/MM/yyyy (Sprint 5)            // số lần đã được mượn (bản chưa từng mượn mới được xóa)
 
     public BookCopy() { }
     public BookCopy(String code, Book book) {
@@ -52,4 +53,6 @@ public class BookCopy {
     public void setLoanCount(int loanCount) { this.loanCount = loanCount; }
     public Long getHoldForReaderId() { return holdForReaderId; }
     public void setHoldForReaderId(Long holdForReaderId) { this.holdForReaderId = holdForReaderId; }
+    public String getAcquiredDate() { return acquiredDate; }
+    public void setAcquiredDate(String acquiredDate) { this.acquiredDate = acquiredDate == null ? "" : acquiredDate; }
 }
