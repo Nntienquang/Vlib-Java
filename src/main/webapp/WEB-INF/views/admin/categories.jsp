@@ -1,0 +1,95 @@
+<%@ include file="/WEB-INF/views/common/init.jspf" %>
+<%-- Quản lý chủ đề sách. Model: categoryList (slug, name, count) --%>
+<c:set var="pageTitle" value="Chủ đề" />
+<c:set var="nav" value="categories" />
+<%@ include file="/WEB-INF/views/common/head.jspf" %>
+<body>
+<div class="admin">
+  <%@ include file="/WEB-INF/views/common/admin-sidebar.jspf" %>
+  <main class="main">
+    <%@ include file="/WEB-INF/views/common/admin-topbar.jspf" %>
+    <div class="content">
+      <div class="content-head">
+        <div>
+          <h1 class="h1">Chủ đề</h1>
+          <p class="muted">${fn:length(categoryList)} chủ đề. Chỉ xóa được chủ đề không còn đầu sách nào.</p>
+        </div>
+      </div>
+
+      <div class="grid grid-aside">
+        <div class="panel">
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Tên chủ đề</th><th>Mã</th><th class="num">Số đầu sách</th><th></th></tr></thead>
+              <tbody>
+                <c:if test="${empty categoryList}"><tr><td colspan="4" class="muted" style="text-align:center;padding:40px">Chưa có chủ đề nào. Thêm chủ đề đầu tiên ở khung bên cạnh.</td></tr></c:if>
+                <c:forEach items="${categoryList}" var="cg">
+                  <tr>
+                    <td class="strong"><c:out value="${cg.name}"/></td>
+                    <td class="mono small">${cg.slug}</td>
+                    <td class="num"><a href="${ctx}/admin/books?cat=${cg.slug}">${cg.count}</a></td>
+                    <td>
+                      <div class="row" style="gap:2px;justify-content:flex-end">
+                        <button class="btn btn-ghost btn-icon btn-sm" type="button" title="Đổi tên" aria-label="Đổi tên ${fn:escapeXml(cg.name)}"
+                                data-edit-category="${cg.slug}" data-name="<c:out value='${cg.name}'/>"><i data-lucide="pencil"></i></button>
+                        <form action="${ctx}/admin/categories/${cg.slug}/delete" method="post">
+                          <button class="btn btn-ghost btn-icon btn-sm" type="submit" title="Xóa" aria-label="Xóa ${fn:escapeXml(cg.name)}" ${cg.count > 0 ? 'disabled' : ''}
+                                  data-confirm="Xóa chủ đề “${fn:escapeXml(cg.name)}”?"><i data-lucide="trash-2"></i></button>
+                        </form>
+                      </div>
+                    </td>
+                  </tr>
+                </c:forEach>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <form class="panel" action="${ctx}/admin/categories" method="post" data-validate>
+          <div class="panel-head"><h2 class="h3">Thêm chủ đề</h2></div>
+          <div class="panel-body stack">
+            <div class="field">
+              <label class="label" for="cName">Tên chủ đề</label>
+              <input class="input" id="cName" name="name" maxlength="100" placeholder="Tâm lý học" required>
+            </div>
+            <div class="field">
+              <label class="label" for="cSlug">Mã (không bắt buộc)</label>
+              <input class="input" id="cSlug" name="slug" pattern="[a-z0-9\-]{2,30}" placeholder="tam-ly-hoc">
+              <span class="hint">Để trống thì tạo tự động từ tên. Mã không đổi được sau khi tạo.</span>
+            </div>
+            <button class="btn btn-primary" type="submit"><i data-lucide="plus"></i>Thêm chủ đề</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+</div>
+
+<dialog class="modal" id="renameModal">
+  <form method="post" id="renameForm" data-validate>
+    <div class="modal-head"><h2 class="h3">Đổi tên chủ đề</h2><button class="btn btn-ghost btn-icon btn-sm" type="button" data-close aria-label="Đóng"><i data-lucide="x"></i></button></div>
+    <div class="modal-body stack">
+      <div class="field">
+        <label class="label" for="rName">Tên mới</label>
+        <input class="input" id="rName" name="name" maxlength="100" required>
+      </div>
+      <p class="hint">Mã <b class="mono" id="rSlug"></b> giữ nguyên để các sách thuộc chủ đề không bị ảnh hưởng.</p>
+    </div>
+    <div class="modal-foot"><button class="btn" type="button" data-close>Hủy</button><button class="btn btn-primary" type="submit">Lưu tên mới</button></div>
+  </form>
+</dialog>
+
+<%@ include file="/WEB-INF/views/common/scripts.jspf" %>
+<script>
+  document.querySelectorAll('[data-edit-category]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var slug = btn.dataset.editCategory;
+      document.getElementById('renameForm').action = VLIB.ctx + '/admin/categories/' + slug;
+      document.getElementById('rName').value = btn.dataset.name;
+      document.getElementById('rSlug').textContent = slug;
+      document.getElementById('renameModal').showModal();
+    });
+  });
+</script>
+</body>
+</html>

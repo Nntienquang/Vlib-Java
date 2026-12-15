@@ -1,0 +1,23 @@
+<%-- Phần <head>: đặt biến pageTitle bằng c:set TRƯỚC khi include file này --%>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${pageTitle} | Thư viện VLib</title>
+  <meta name="description" content="Hệ thống quản lý thư viện VLib: tra cứu sách, mượn trả bằng mã QR, nhắc hạn qua email.">
+  <link rel="icon" href="${ctx}/resources/img/favicon.svg" type="image/svg+xml">
+  <%-- Áp theme đã lưu trước khi vẽ trang để tránh nháy màn hình --%>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('vlib-theme');
+        if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); }
+    })();
+  </script>
+  <%-- Phông chữ và thư viện đều nằm trong resources/vendor: không cần Internet khi chạy demo --%>
+  <link rel="stylesheet" href="${ctx}/resources/vendor/fonts/be-vietnam-pro.css">
+  <link rel="stylesheet" href="${ctx}/resources/css/app.css">
+</head>

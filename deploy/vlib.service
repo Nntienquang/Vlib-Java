@@ -1,0 +1,25 @@
+# Dịch vụ systemd chạy Tomcat + VLib. Cài bởi setup-vps.sh vào /etc/systemd/system/vlib.service
+[Unit]
+Description=VLib - website quan ly thu vien (Tomcat 10.1)
+After=network.target mysql.service
+Wants=mysql.service
+
+[Service]
+Type=simple
+User=tomcat
+Group=tomcat
+EnvironmentFile=/etc/vlib/vlib.env
+Environment=JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+Environment=CATALINA_HOME=/opt/tomcat
+Environment=CATALINA_BASE=/opt/tomcat
+Environment="JAVA_OPTS=-Xms256m -Xmx512m -Duser.timezone=Asia/Ho_Chi_Minh -Dfile.encoding=UTF-8 -Djava.security.egd=file:/dev/./urandom"
+# Chạy Tomcat ở tiền cảnh: systemd tự dừng (SIGTERM) và khởi động lại khi lỗi; log xem bằng journalctl -u vlib
+ExecStart=/opt/tomcat/bin/catalina.sh run
+SuccessExitStatus=143
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=10
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,6 @@
+<%-- Khai báo dùng chung: include ở DÒNG ĐẦU TIÊN của mọi trang JSP --%>
+<%@ page contentType="text/html;charset=UTF-8" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<c:set var="ctx" value="${pageContext.request.contextPath}" />
+<c:set var="user" value="${sessionScope.user}" />

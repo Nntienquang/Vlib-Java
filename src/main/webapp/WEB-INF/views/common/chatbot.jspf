@@ -1,0 +1,27 @@
+<%-- Trợ lý AI (chatbot). Hiện tại /api/chat trả lời theo luật đơn giản;
+     sau này thay ChatApiController bằng Spring AI / Gemini, giao diện giữ nguyên. --%>
+<button class="chat-fab" type="button" id="chatFab" aria-controls="chatPanel" aria-expanded="false">
+  <i data-lucide="sparkles"></i> Hỏi trợ lý
+</button>
+<section class="chat-panel" id="chatPanel" hidden aria-label="Trợ lý thư viện">
+  <div class="chat-head">
+    <div class="bot"><i data-lucide="sparkles"></i></div>
+    <div class="grow">
+      <div class="strong">Trợ lý VLib</div>
+      <div class="tiny muted">Tìm sách, xem hạn trả, giải đáp quy định</div>
+    </div>
+    <button class="btn btn-ghost btn-icon btn-sm" type="button" id="chatClose" aria-label="Đóng"><i data-lucide="x"></i></button>
+  </div>
+  <div class="chat-body" id="chatBody">
+    <div class="msg bot">Xin chào<c:if test="${not empty user}"> ${fn:escapeXml(user.shortName)}</c:if>! Mình có thể giúp bạn tìm sách, kiểm tra sách đang mượn hoặc giải thích quy định mượn trả.</div>
+  </div>
+  <div class="chat-suggest" id="chatSuggest">
+    <button type="button">Còn sách Java nào không?</button>
+    <button type="button">Sách tôi đang mượn</button>
+    <button type="button">Phí trả trễ tính thế nào?</button>
+  </div>
+  <form class="chat-form" id="chatForm" autocomplete="off">
+    <input class="input" name="message" placeholder="Nhập câu hỏi..." aria-label="Câu hỏi" required>
+    <button class="btn btn-primary btn-icon" type="submit" aria-label="Gửi"><i data-lucide="send-horizontal"></i></button>
+  </form>
+</section>

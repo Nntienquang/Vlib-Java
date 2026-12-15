@@ -1,0 +1,12 @@
+<header class="topbar">
+  <button class="btn btn-ghost btn-icon menu-btn" type="button" data-toggle="#sidebar" aria-label="Mở menu"><i data-lucide="panel-left"></i></button>
+  <form class="input-icon" action="${ctx}/admin/books" method="get" role="search">
+    <i data-lucide="search"></i>
+    <input class="input" name="q" placeholder="Tìm sách, mã bản sao, độc giả..." aria-label="Tìm kiếm">
+  </form>
+  <div class="actions">
+    <a class="btn btn-primary btn-sm" href="${ctx}/admin/circulation"><i data-lucide="scan-line"></i><span class="btn-text">Quét mã</span></a>
+    <button class="btn btn-ghost btn-icon" type="button" data-theme-toggle aria-label="Đổi giao diện sáng/tối"><i data-lucide="moon"></i></button>
+    <a class="btn btn-ghost btn-icon" href="${ctx}/admin/loans?status=OVERDUE" aria-label="Thông báo quá hạn" title="Phiếu quá hạn"><i data-lucide="bell"></i></a>
+  </div>
+</header>

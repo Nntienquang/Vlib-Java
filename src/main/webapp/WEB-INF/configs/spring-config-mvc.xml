@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns:context="http://www.springframework.org/schema/context"
+       xmlns:mvc="http://www.springframework.org/schema/mvc"
+       xmlns:task="http://www.springframework.org/schema/task"
+       xsi:schemaLocation="
+         http://www.springframework.org/schema/beans https://www.springframework.org/schema/beans/spring-beans.xsd
+         http://www.springframework.org/schema/context https://www.springframework.org/schema/context/spring-context.xsd
+         http://www.springframework.org/schema/mvc https://www.springframework.org/schema/mvc/spring-mvc.xsd
+         http://www.springframework.org/schema/task https://www.springframework.org/schema/task/spring-task.xsd">
+
+  <!-- Quét các @Controller, @Service trong gói com.vlib -->
+  <context:component-scan base-package="com.vlib" />
+
+  <!-- Cho phép dùng @RequestMapping, @ResponseBody (JSON qua Jackson) -->
+  <mvc:annotation-driven />
+
+  <!-- File tĩnh: CSS, JS, ảnh -->
+  <mvc:resources mapping="/resources/**" location="/resources/" />
+
+  <!-- ViewResolver: View = prefix + viewName + suffix (như bài giảng Chương 4) -->
+  <bean class="org.springframework.web.servlet.view.InternalResourceViewResolver">
+    <property name="prefix" value="/WEB-INF/views/" />
+    <property name="suffix" value=".jsp" />
+  </bean>
+
+  <!-- Ghi nhật ký thao tác sau mỗi POST thành công trong trang quản trị (US-56) -->
+  <mvc:interceptors>
+    <mvc:interceptor>
+      <mvc:mapping path="/**" />
+      <mvc:exclude-mapping path="/resources/**" />
+      <bean class="com.vlib.config.AuditInterceptor" />
+    </mvc:interceptor>
+  </mvc:interceptors>
+
+  <!-- Bật @Scheduled: email nhắc hạn lúc 7:00, hủy giữ sách quá hạn mỗi giờ (lớp com.vlib.job.DailyJobs) -->
+  <task:scheduler id="vlibScheduler" pool-size="2" />
+  <task:annotation-driven scheduler="vlibScheduler" />
+
+  <!-- Upload file (nhập sách từ Excel) -->
+  <bean id="multipartResolver" class="org.springframework.web.multipart.support.StandardServletMultipartResolver" />
+</beans>

@@ -1,0 +1,74 @@
+package com.vlib.controller.admin;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import com.vlib.service.FormErrors;
+import com.vlib.service.LibraryService;
+
+/** Thêm / sửa / xóa chủ đề sách (US-10, quy tắc BR-18). */
+@Controller
+@RequestMapping("/admin/categories")
+public class CategoryAdminController {
+
+    @Autowired
+    private LibraryService lib;
+
+    @GetMapping
+    public String list(Model model) {
+        model.addAttribute("categoryList", lib.categoriesWithCount());
+        return "admin/categories";
+    }
+
+    @PostMapping
+    public String create(@RequestParam String name, @RequestParam(defaultValue = "") String slug, RedirectAttributes ra) {
+        String n = name == null ? "" : name.trim();
+        String s = slug.isBlank() ? LibraryService.slugify(n) : slug.trim().toLowerCase();
+        FormErrors e = new FormErrors();
+        if (e.required("name", n, "Tên chủ đề")) e.maxLength("name", n, 100, "Tên chủ đề");
+        if (!s.matches("[a-z0-9-]{2,30}")) e.add("slug", "Mã chủ đề 2–30 ký tự, chỉ gồm chữ thường không dấu, số và dấu gạch ngang.");
+        else if (lib.categoryExists(s)) e.add("slug", "Mã " + s + " đã tồn tại.");
+        if (!n.isEmpty() && lib.categoryNameExists(n, null)) e.add("name", "Đã có chủ đề tên “" + n + "”.");
+        if (e.hasAny()) return fail(ra, String.join(" ", e.getMap().values()));
+        lib.addCategory(s, n);
+        ra.addFlashAttribute("toast", "Đã thêm chủ đề “" + n + "”.");
+        return "redirect:/admin/categories";
+    }
+
+    @PostMapping("/{slug}")
+    public String rename(@PathVariable String slug, @RequestParam String name, RedirectAttributes ra) {
+        String n = name == null ? "" : name.trim();
+        FormErrors e = new FormErrors();
+        if (e.required("name", n, "Tên chủ đề")) e.maxLength("name", n, 100, "Tên chủ đề");
+        if (!lib.categoryExists(slug)) e.add("slug", "Không tìm thấy chủ đề.");
+        else if (!n.isEmpty() && lib.categoryNameExists(n, slug)) e.add("name", "Đã có chủ đề tên “" + n + "”.");
+        if (e.hasAny()) return fail(ra, String.join(" ", e.getMap().values()));
+        lib.renameCategory(slug, n);
+        ra.addFlashAttribute("toast", "Đã đổi tên chủ đề thành “" + n + "”.");
+        return "redirect:/admin/categories";
+    }
+
+    @PostMapping("/{slug}/delete")
+    public String delete(@PathVariable String slug, RedirectAttributes ra) {
+        try {
+            lib.deleteCategory(slug);
+            ra.addFlashAttribute("toast", "Đã xóa chủ đề.");
+        } catch (IllegalStateException ex) {
+            return fail(ra, ex.getMessage());
+        }
+        return "redirect:/admin/categories";
+    }
+
+    private static String fail(RedirectAttributes ra, String message) {
+        ra.addFlashAttribute("toast", message);
+        ra.addFlashAttribute("toastType", "error");
+        return "redirect:/admin/categories";
+    }
+}

@@ -1,0 +1,25 @@
+# Kết quả build
+target/
+preview/
+*.class
+*.war
+
+# File riêng của IDE (Eclipse, IntelliJ) - mỗi người tự sinh khi Import Maven project
+.settings/
+.classpath
+.project
+.idea/
+*.iml
+
+# Mật khẩu và khóa riêng của từng máy: KHÔNG đưa lên GitHub
+src/main/resources/db.properties
+.env
+*.env
+
+# Kết quả chạy bộ kiểm thử
+tools/qa/results.json
+tools/qa/ui_results.json
+tools/qa/shots/
+tools/qa/inbox/
+tools/qa/gemini_requests.jsonl
+__pycache__/

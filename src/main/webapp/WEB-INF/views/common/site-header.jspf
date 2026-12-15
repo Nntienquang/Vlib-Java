@@ -1,0 +1,40 @@
+<%-- Thanh điều hướng trang độc giả. Biến nav = home | catalog | account --%>
+<header class="site-header">
+  <nav class="nav" aria-label="Điều hướng chính">
+    <a class="brand" href="${ctx}/">
+      <span class="brand-mark"><i data-lucide="library-big"></i></span>
+      VLib
+    </a>
+    <div class="nav-links" id="navLinks">
+      <a href="${ctx}/" class="${nav == 'home' ? 'active' : ''}">Trang chủ</a>
+      <a href="${ctx}/books" class="${nav == 'catalog' ? 'active' : ''}">Tra cứu sách</a>
+      <a href="${ctx}/books?sort=new" class="${nav == 'new' ? 'active' : ''}">Sách mới</a>
+      <c:if test="${not empty user}">
+        <a href="${ctx}/account" class="${nav == 'account' ? 'active' : ''}">Sách của tôi</a>
+      </c:if>
+    </div>
+    <div class="nav-actions">
+      <button class="btn btn-ghost btn-icon" type="button" data-theme-toggle aria-label="Đổi giao diện sáng/tối">
+        <i data-lucide="moon"></i>
+      </button>
+      <c:choose>
+        <c:when test="${empty user}">
+          <a class="btn btn-ghost" href="${ctx}/login">Đăng nhập</a>
+          <a class="btn btn-primary" href="${ctx}/register"><span class="btn-text">Đăng ký thẻ</span><i data-lucide="user-plus" class="nav-toggle"></i></a>
+        </c:when>
+        <c:otherwise>
+          <c:if test="${user.role != 'READER'}">
+            <a class="btn btn-soft" href="${ctx}/admin"><i data-lucide="layout-dashboard"></i><span class="btn-text">Quản trị</span></a>
+          </c:if>
+          <a class="btn btn-ghost" href="${ctx}/account" title="${fn:escapeXml(user.name)}">
+            <span class="avatar" style="--h:${user.hue};width:28px;height:28px;font-size:.7rem">${user.initials}</span>
+            <span class="btn-text">${fn:escapeXml(user.shortName)}</span>
+          </a>
+        </c:otherwise>
+      </c:choose>
+      <button class="btn btn-ghost btn-icon nav-toggle" type="button" data-toggle="#navLinks" aria-label="Mở menu">
+        <i data-lucide="menu"></i>
+      </button>
+    </div>
+  </nav>
+</header>

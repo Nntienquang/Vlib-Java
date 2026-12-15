@@ -1,0 +1,37 @@
+<%-- Thanh phân trang dùng chung. Controller cần đưa vào Model:
+       pg       : PageResult (items, page, size, total...)
+       pageBase : đường dẫn giữ bộ lọc, kết thúc bằng ? hoặc &  (Paging.base(...))
+     Tùy chọn trước khi include: <c:set var="pgLabel" value="đầu sách" />, <c:set var="pgNoSize" value="${true}" /> --%>
+<c:if test="${pg.total > 0}">
+  <nav class="pagination" aria-label="Phân trang">
+    <span>Hiển thị <b class="mono">${pg.from}–${pg.to}</b> / <span class="mono">${pg.total}</span> ${empty pgLabel ? 'kết quả' : pgLabel}</span>
+    <div class="row" style="gap:10px">
+      <c:if test="${pg.totalPages > 1}">
+        <div class="pages">
+          <c:choose>
+            <c:when test="${pg.hasPrev}"><a href="${ctx}${pageBase}page=${pg.prev}&size=${pg.size}" aria-label="Trang trước"><i data-lucide="chevron-left"></i></a></c:when>
+            <c:otherwise><span class="page-off" aria-hidden="true"><i data-lucide="chevron-left"></i></span></c:otherwise>
+          </c:choose>
+          <c:forEach items="${pg.pages}" var="p">
+            <c:choose>
+              <c:when test="${p == 0}"><span class="page-gap">…</span></c:when>
+              <c:when test="${p == pg.page}"><a class="active" aria-current="page" href="${ctx}${pageBase}page=${p}&size=${pg.size}">${p}</a></c:when>
+              <c:otherwise><a href="${ctx}${pageBase}page=${p}&size=${pg.size}">${p}</a></c:otherwise>
+            </c:choose>
+          </c:forEach>
+          <c:choose>
+            <c:when test="${pg.hasNext}"><a href="${ctx}${pageBase}page=${pg.next}&size=${pg.size}" aria-label="Trang sau"><i data-lucide="chevron-right"></i></a></c:when>
+            <c:otherwise><span class="page-off" aria-hidden="true"><i data-lucide="chevron-right"></i></span></c:otherwise>
+          </c:choose>
+        </div>
+      </c:if>
+      <c:if test="${empty pgNoSize}">
+        <select class="select page-size" aria-label="Số dòng mỗi trang" onchange="location.href=this.value">
+          <c:forEach items="${pg.sizes}" var="sz">
+            <option value="${ctx}${pageBase}page=1&size=${sz}" ${sz == pg.size ? 'selected' : ''}>${sz} / trang</option>
+          </c:forEach>
+        </select>
+      </c:if>
+    </div>
+  </nav>
+</c:if>

@@ -1,0 +1,8 @@
+<%-- Bìa sách: ảnh đã tải lên (US-15) nếu có, không thì bìa tạo bằng CSS. Cần biến "b" là đối tượng Book trước khi include.
+     Ví dụ: <c:forEach items="${books}" var="b"> <%@ include file="book-cover.jspf" %> </c:forEach> --%>
+<div class="cover${not empty b.coverUrl ? ' has-img' : ''}" style="--h:${b.hue}${not empty b.coverUrl ? ';--img:url('.concat(ctx).concat('/covers/').concat(b.coverUrl).concat(')') : ''}" data-v="${b.v}" aria-hidden="true">
+  <div class="cover-text">
+    <div class="cover-title">${fn:escapeXml(b.title)}</div>
+    <div class="cover-author">${fn:escapeXml(b.author)}</div>
+  </div>
+</div>

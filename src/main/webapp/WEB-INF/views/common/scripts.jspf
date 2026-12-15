@@ -1,0 +1,35 @@
+<%-- Script dùng chung, đặt cuối <body>. Nếu có flash message từ Controller
+     (RedirectAttributes.addFlashAttribute("toast", ...)) thì hiện thông báo. --%>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<%@ include file="/WEB-INF/views/common/chatbot.jspf" %>
+<script>window.VLIB = { ctx: '${ctx}', csrf: '${sessionScope.csrfToken}' };</script>
+<%-- Chống CSRF (US-55): chèn mã _csrf vào mọi form POST và header X-CSRF-Token vào mọi fetch POST --%>
+<script>
+  (function () {
+    var t = window.VLIB.csrf;
+    function addToken(f) {
+      if ((f.getAttribute('method') || '').toLowerCase() !== 'post' || f.querySelector('input[name="_csrf"]')) return;
+      var i = document.createElement('input');
+      i.type = 'hidden'; i.name = '_csrf'; i.value = t;
+      f.appendChild(i);
+    }
+    document.querySelectorAll('form').forEach(addToken);
+    document.addEventListener('submit', function (e) { if (e.target.tagName === 'FORM') addToken(e.target); }, true);
+    var orig = window.fetch;
+    window.fetch = function (url, opts) {
+      opts = opts || {};
+      var m = (opts.method || 'GET').toUpperCase();
+      if (m !== 'GET' && m !== 'HEAD') {
+        opts.headers = opts.headers || {};
+        if (opts.headers instanceof Headers) opts.headers.set('X-CSRF-Token', t); else opts.headers['X-CSRF-Token'] = t;
+      }
+      return orig.call(this, url, opts);
+    };
+  })();
+</script>
+<script src="${ctx}/resources/vendor/lucide.min.js"></script>
+<script src="${ctx}/resources/js/app.js"></script>
+<script src="${ctx}/resources/js/chat.js"></script>
+<c:if test="${not empty toast}">
+  <script>VLib.toast('<c:out value="${toast}"/>', '${empty toastType ? "success" : toastType}');</script>
+</c:if>

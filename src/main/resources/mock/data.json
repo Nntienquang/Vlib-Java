@@ -1,0 +1,91 @@
+{
+  "_note": "Dữ liệu giả lập để chạy giao diện khi chưa có CSDL. Các trường *Offset là số ngày so với hôm nay (âm = trong quá khứ). Khi làm backend, thay MockDataService bằng DAO/Hibernate đọc MySQL.",
+  "settings": {
+    "loanDays": 14,
+    "maxBooks": 5,
+    "finePerDay": 2000,
+    "renewTimes": 1,
+    "reserveHoldDays": 3,
+    "remindBeforeDays": 2,
+    "libraryName": "Thư viện VLib",
+    "email": "thuvien@vlib.edu.vn"
+  },
+  "categories": [
+    { "slug": "cntt", "name": "Công nghệ thông tin" },
+    { "slug": "van-hoc", "name": "Văn học" },
+    { "slug": "kinh-te", "name": "Kinh tế" },
+    { "slug": "ky-nang", "name": "Kỹ năng sống" },
+    { "slug": "khoa-hoc", "name": "Khoa học" },
+    { "slug": "lich-su", "name": "Lịch sử" },
+    { "slug": "ngoai-ngu", "name": "Ngoại ngữ" }
+  ],
+  "books": [
+    { "id": 1, "isbn": "9780132350884", "title": "Clean Code", "author": "Robert C. Martin", "category": "cntt", "publisher": "Prentice Hall", "year": 2008, "pages": 464, "hue": 214, "v": 1, "rating": 4.8, "borrowCount": 142, "copies": 4, "shelf": "A1-03", "addedOffset": -400, "description": "Những nguyên tắc viết mã sạch, dễ đọc và dễ bảo trì: đặt tên, hàm, chú thích, xử lý lỗi và kiểm thử. Cuốn sách nhập môn kinh điển cho lập trình viên." },
+    { "id": 2, "isbn": "9786043234567", "title": "Lập trình Java căn bản", "author": "Phạm Văn Trung", "category": "cntt", "publisher": "NXB Thanh Niên", "year": 2022, "pages": 380, "hue": 18, "v": 2, "rating": 4.5, "borrowCount": 128, "copies": 6, "shelf": "A1-05", "addedOffset": -320, "description": "Giáo trình nhập môn Java: cú pháp, hướng đối tượng, collection, xử lý ngoại lệ, luồng và vào ra tệp, kèm bài tập thực hành theo từng chương." },
+    { "id": 3, "isbn": "9781617294945", "title": "Spring in Action", "author": "Craig Walls", "category": "cntt", "publisher": "Manning", "year": 2018, "pages": 520, "hue": 140, "v": 3, "rating": 4.6, "borrowCount": 96, "copies": 3, "shelf": "A1-06", "addedOffset": -280, "description": "Hướng dẫn xây dựng ứng dụng web với Spring: Spring MVC, truy cập dữ liệu, bảo mật với Spring Security và REST API." },
+    { "id": 4, "isbn": "9780201633610", "title": "Design Patterns", "author": "Gamma, Helm, Johnson, Vlissides", "category": "cntt", "publisher": "Addison-Wesley", "year": 1994, "pages": 395, "hue": 350, "v": 4, "rating": 4.7, "borrowCount": 74, "copies": 2, "shelf": "A1-08", "addedOffset": -500, "description": "23 mẫu thiết kế hướng đối tượng kinh điển được chia thành ba nhóm: khởi tạo, cấu trúc và hành vi." },
+    { "id": 5, "isbn": "9786041234011", "title": "Cơ sở dữ liệu MySQL", "author": "Nguyễn Thị Hà", "category": "cntt", "publisher": "NXB Bách Khoa", "year": 2021, "pages": 296, "hue": 196, "v": 2, "rating": 4.3, "borrowCount": 88, "copies": 4, "shelf": "A2-01", "addedOffset": -200, "description": "Thiết kế CSDL quan hệ, chuẩn hóa, câu lệnh SQL từ cơ bản đến nâng cao, chỉ mục, giao dịch và tối ưu truy vấn trên MySQL." },
+    { "id": 6, "isbn": "9786041120017", "title": "Dế Mèn phiêu lưu ký", "author": "Tô Hoài", "category": "van-hoc", "publisher": "NXB Kim Đồng", "year": 2020, "pages": 144, "hue": 96, "v": 1, "rating": 4.9, "borrowCount": 156, "copies": 5, "shelf": "C1-01", "addedOffset": -600, "description": "Hành trình trưởng thành của chú Dế Mèn qua nhiều vùng đất, một tác phẩm thiếu nhi kinh điển của văn học Việt Nam." },
+    { "id": 7, "isbn": "9786049876543", "title": "Số đỏ", "author": "Vũ Trọng Phụng", "category": "van-hoc", "publisher": "NXB Văn Học", "year": 2019, "pages": 260, "hue": 4, "v": 3, "rating": 4.6, "borrowCount": 67, "copies": 3, "shelf": "C1-04", "addedOffset": -450, "description": "Tiểu thuyết trào phúng về xã hội thành thị Việt Nam đầu thế kỷ 20 qua cuộc đời đổi đời của Xuân Tóc Đỏ." },
+    { "id": 8, "isbn": "9786045678123", "title": "Nhà giả kim", "author": "Paulo Coelho", "category": "van-hoc", "publisher": "NXB Hội Nhà Văn", "year": 2020, "pages": 228, "hue": 38, "v": 1, "rating": 4.7, "borrowCount": 171, "copies": 5, "shelf": "C2-02", "addedOffset": -380, "description": "Câu chuyện về cậu bé chăn cừu Santiago lên đường theo đuổi giấc mơ và khám phá ý nghĩa của cuộc đời." },
+    { "id": 9, "isbn": "9786043344556", "title": "Tắt đèn", "author": "Ngô Tất Tố", "category": "van-hoc", "publisher": "NXB Văn Học", "year": 2018, "pages": 180, "hue": 262, "v": 4, "rating": 4.5, "borrowCount": 52, "copies": 2, "shelf": "C1-02", "addedOffset": -700, "description": "Bức tranh về số phận người nông dân trước Cách mạng tháng Tám qua nhân vật chị Dậu." },
+    { "id": 10, "isbn": "9786047788990", "title": "Cha giàu cha nghèo", "author": "Robert Kiyosaki", "category": "kinh-te", "publisher": "NXB Trẻ", "year": 2021, "pages": 320, "hue": 45, "v": 2, "rating": 4.4, "borrowCount": 133, "copies": 4, "shelf": "B1-01", "addedOffset": -260, "description": "Những bài học về tư duy tài chính cá nhân, tài sản và tiêu sản thông qua câu chuyện về hai người cha." },
+    { "id": 11, "isbn": "9786042211334", "title": "Kinh tế học vi mô", "author": "Lê Bảo Lâm", "category": "kinh-te", "publisher": "NXB Kinh Tế", "year": 2020, "pages": 410, "hue": 168, "v": 3, "rating": 4.2, "borrowCount": 61, "copies": 3, "shelf": "B1-04", "addedOffset": -350, "description": "Cung cầu, hành vi người tiêu dùng, lý thuyết hãng và các cấu trúc thị trường, có ví dụ từ nền kinh tế Việt Nam." },
+    { "id": 12, "isbn": "9786045566778", "title": "Đắc nhân tâm", "author": "Dale Carnegie", "category": "ky-nang", "publisher": "NXB Tổng Hợp", "year": 2021, "pages": 320, "hue": 8, "v": 1, "rating": 4.8, "borrowCount": 189, "copies": 6, "shelf": "D1-01", "addedOffset": -550, "description": "Nghệ thuật giao tiếp và ứng xử để tạo thiện cảm, thuyết phục người khác và xây dựng mối quan hệ bền vững." },
+    { "id": 13, "isbn": "9786041122335", "title": "Atomic Habits", "author": "James Clear", "category": "ky-nang", "publisher": "NXB Thế Giới", "year": 2022, "pages": 340, "hue": 230, "v": 4, "rating": 4.8, "borrowCount": 164, "copies": 4, "shelf": "D1-03", "addedOffset": -90, "description": "Phương pháp xây dựng thói quen tốt và loại bỏ thói quen xấu bằng những thay đổi nhỏ mỗi ngày." },
+    { "id": 14, "isbn": "9786048899001", "title": "Tuổi trẻ đáng giá bao nhiêu", "author": "Rosie Nguyễn", "category": "ky-nang", "publisher": "NXB Hội Nhà Văn", "year": 2018, "pages": 286, "hue": 300, "v": 2, "rating": 4.3, "borrowCount": 98, "copies": 3, "shelf": "D1-05", "addedOffset": -420, "description": "Những chia sẻ về học tập, đọc sách, du lịch và làm việc dành cho người trẻ đang định hướng bản thân." },
+    { "id": 15, "isbn": "9786046677889", "title": "Lược sử thời gian", "author": "Stephen Hawking", "category": "khoa-hoc", "publisher": "NXB Trẻ", "year": 2019, "pages": 256, "hue": 248, "v": 1, "rating": 4.7, "borrowCount": 83, "copies": 3, "shelf": "E1-02", "addedOffset": -330, "description": "Giải thích dễ hiểu về vũ trụ, lỗ đen, Vụ Nổ Lớn và bản chất của thời gian dành cho người đọc phổ thông." },
+    { "id": 16, "isbn": "9786049900112", "title": "Sapiens: Lược sử loài người", "author": "Yuval Noah Harari", "category": "lich-su", "publisher": "NXB Tri Thức", "year": 2021, "pages": 560, "hue": 28, "v": 3, "rating": 4.8, "borrowCount": 121, "copies": 4, "shelf": "F1-01", "addedOffset": -60, "description": "Hành trình của loài người từ thời săn bắt hái lượm đến cách mạng nông nghiệp, thống nhất nhân loại và cách mạng khoa học." },
+    { "id": 17, "isbn": "9786043300111", "title": "Việt Nam sử lược", "author": "Trần Trọng Kim", "category": "lich-su", "publisher": "NXB Văn Học", "year": 2020, "pages": 600, "hue": 0, "v": 4, "rating": 4.6, "borrowCount": 57, "copies": 2, "shelf": "F1-03", "addedOffset": -480, "description": "Bộ sử Việt Nam viết bằng chữ quốc ngữ đầu tiên, trình bày lịch sử dân tộc từ thời thượng cổ đến thời Pháp thuộc." },
+    { "id": 18, "isbn": "9786041199887", "title": "English Grammar in Use", "author": "Raymond Murphy", "category": "ngoai-ngu", "publisher": "Cambridge", "year": 2019, "pages": 380, "hue": 340, "v": 2, "rating": 4.7, "borrowCount": 112, "copies": 5, "shelf": "G1-01", "addedOffset": -240, "description": "Ngữ pháp tiếng Anh trình độ trung cấp với 145 bài học, mỗi bài gồm phần giải thích và bài tập đối chiếu." },
+    { "id": 19, "isbn": "9786047766554", "title": "Thuật toán và cấu trúc dữ liệu", "author": "Đỗ Xuân Lôi", "category": "cntt", "publisher": "NXB ĐHQG", "year": 2020, "pages": 450, "hue": 186, "v": 4, "rating": 4.4, "borrowCount": 79, "copies": 3, "shelf": "A2-03", "addedOffset": -30, "description": "Các cấu trúc dữ liệu cơ bản, kỹ thuật sắp xếp, tìm kiếm, đệ quy, cây và đồ thị kèm phân tích độ phức tạp." },
+    { "id": 20, "isbn": "9781491950357", "title": "Head First Java", "author": "Kathy Sierra, Bert Bates", "category": "cntt", "publisher": "O'Reilly", "year": 2022, "pages": 752, "hue": 124, "v": 1, "rating": 4.6, "borrowCount": 69, "copies": 2, "shelf": "A1-04", "addedOffset": -14, "description": "Học Java theo cách trực quan với hình minh họa, câu đố và bài tập, phù hợp cho người mới bắt đầu." },
+    { "id": 21, "isbn": "9786045533221", "title": "Mắt biếc", "author": "Nguyễn Nhật Ánh", "category": "van-hoc", "publisher": "NXB Trẻ", "year": 2019, "pages": 300, "hue": 156, "v": 3, "rating": 4.7, "borrowCount": 147, "copies": 4, "shelf": "C2-05", "addedOffset": -21, "description": "Câu chuyện tình đơn phương trong trẻo và day dứt của Ngạn dành cho Hà Lan, gắn với làng Đo Đo yên bình." },
+    { "id": 22, "isbn": "9786044455667", "title": "Nghĩ giàu và làm giàu", "author": "Napoleon Hill", "category": "kinh-te", "publisher": "NXB Tổng Hợp", "year": 2020, "pages": 380, "hue": 52, "v": 4, "rating": 4.3, "borrowCount": 90, "copies": 3, "shelf": "B1-06", "addedOffset": -7, "description": "Mười ba nguyên tắc thành công được đúc kết từ việc nghiên cứu những người giàu có nhất nước Mỹ." },
+    { "id": 23, "isbn": "9786046655443", "title": "Vũ trụ trong vỏ hạt dẻ", "author": "Stephen Hawking", "category": "khoa-hoc", "publisher": "NXB Trẻ", "year": 2020, "pages": 224, "hue": 270, "v": 3, "rating": 4.5, "borrowCount": 44, "copies": 2, "shelf": "E1-03", "addedOffset": -3, "description": "Tiếp nối Lược sử thời gian, giới thiệu thuyết dây, không gian nhiều chiều và những ý tưởng mới của vật lý hiện đại." },
+    { "id": 24, "isbn": "9786043322110", "title": "Từ vựng IELTS theo chủ đề", "author": "Nguyễn Minh Anh", "category": "ngoai-ngu", "publisher": "NXB ĐHQG", "year": 2023, "pages": 260, "hue": 202, "v": 1, "rating": 4.2, "borrowCount": 58, "copies": 3, "shelf": "G1-04", "addedOffset": -2, "description": "Hơn 2.000 từ vựng chia theo 20 chủ đề thường gặp trong IELTS, kèm ví dụ và bài tập ghi nhớ." }
+  ],
+  "readers": [
+    { "id": 1, "code": "DG2026001", "name": "Nguyễn Minh Anh", "email": "minhanh@st.vlib.edu.vn", "phone": "0912 345 678", "type": "Sinh viên", "faculty": "Công nghệ thông tin", "className": "64K-CNTT", "joinOffset": -380, "expiryOffset": 350, "status": "ACTIVE", "hue": 228 },
+    { "id": 2, "code": "DG2026002", "name": "Trần Thu Hà", "email": "thuha@st.vlib.edu.vn", "phone": "0987 111 222", "type": "Sinh viên", "faculty": "Kinh tế", "className": "64K-KT", "joinOffset": -300, "expiryOffset": 430, "status": "ACTIVE", "hue": 330 },
+    { "id": 3, "code": "DG2026003", "name": "Lê Quốc Bảo", "email": "quocbao@st.vlib.edu.vn", "phone": "0905 333 444", "type": "Sinh viên", "faculty": "Công nghệ thông tin", "className": "65K-CNTT", "joinOffset": -200, "expiryOffset": 530, "status": "ACTIVE", "hue": 150 },
+    { "id": 4, "code": "DG2026004", "name": "Phạm Thị Lan", "email": "lanpt@vlib.edu.vn", "phone": "0934 555 666", "type": "Giảng viên", "faculty": "Ngoại ngữ", "className": "", "joinOffset": -900, "expiryOffset": 900, "status": "ACTIVE", "hue": 40 },
+    { "id": 5, "code": "DG2026005", "name": "Hoàng Đức Huy", "email": "duchuy@st.vlib.edu.vn", "phone": "0978 777 888", "type": "Sinh viên", "faculty": "Khoa học tự nhiên", "className": "64K-VL", "joinOffset": -360, "expiryOffset": -5, "status": "EXPIRED", "hue": 200 },
+    { "id": 6, "code": "DG2026006", "name": "Vũ Ngọc Mai", "email": "ngocmai@st.vlib.edu.vn", "phone": "0916 999 000", "type": "Sinh viên", "faculty": "Sư phạm Ngữ văn", "className": "65K-NV", "joinOffset": -150, "expiryOffset": 580, "status": "ACTIVE", "hue": 280 },
+    { "id": 7, "code": "DG2026007", "name": "Đặng Văn Khoa", "email": "vankhoa@st.vlib.edu.vn", "phone": "0989 246 135", "type": "Sinh viên", "faculty": "Công nghệ thông tin", "className": "63K-CNTT", "joinOffset": -700, "expiryOffset": 30, "status": "LOCKED", "hue": 10 },
+    { "id": 8, "code": "DG2026008", "name": "Bùi Thanh Tâm", "email": "thanhtam@vlib.edu.vn", "phone": "0903 864 297", "type": "Giảng viên", "faculty": "Công nghệ thông tin", "className": "", "joinOffset": -1200, "expiryOffset": 600, "status": "ACTIVE", "hue": 180 },
+    { "id": 9, "code": "DG2026009", "name": "Ngô Khánh Linh", "email": "khanhlinh@st.vlib.edu.vn", "phone": "0961 357 246", "type": "Sinh viên", "faculty": "Kinh tế", "className": "66K-KT", "joinOffset": -40, "expiryOffset": 690, "status": "ACTIVE", "hue": 310 },
+    { "id": 10, "code": "DG2026010", "name": "Đỗ Hải Nam", "email": "hainam@st.vlib.edu.vn", "phone": "0937 159 753", "type": "Sinh viên", "faculty": "Công nghệ thông tin", "className": "66K-CNTT", "joinOffset": -20, "expiryOffset": 710, "status": "ACTIVE", "hue": 100 }
+  ],
+  "loans": [
+    { "id": 1, "readerId": 1, "copyCode": "BK000102", "borrowOffset": -10, "dueOffset": 4, "returnOffset": null, "renewed": 0 },
+    { "id": 2, "readerId": 1, "copyCode": "BK001301", "borrowOffset": -13, "dueOffset": 1, "returnOffset": null, "renewed": 0 },
+    { "id": 3, "readerId": 1, "copyCode": "BK000801", "borrowOffset": -40, "dueOffset": -26, "returnOffset": -28, "renewed": 0 },
+    { "id": 4, "readerId": 1, "copyCode": "BK000301", "borrowOffset": -70, "dueOffset": -56, "returnOffset": -50, "renewed": 0 },
+    { "id": 5, "readerId": 2, "copyCode": "BK001001", "borrowOffset": -20, "dueOffset": -6, "returnOffset": null, "renewed": 0 },
+    { "id": 6, "readerId": 2, "copyCode": "BK001201", "borrowOffset": -5, "dueOffset": 9, "returnOffset": null, "renewed": 0 },
+    { "id": 7, "readerId": 3, "copyCode": "BK000201", "borrowOffset": 0, "dueOffset": 14, "returnOffset": null, "renewed": 0 },
+    { "id": 8, "readerId": 3, "copyCode": "BK000401", "borrowOffset": -25, "dueOffset": -11, "returnOffset": null, "renewed": 0 },
+    { "id": 9, "readerId": 4, "copyCode": "BK001801", "borrowOffset": -8, "dueOffset": 20, "returnOffset": null, "renewed": 0 },
+    { "id": 10, "readerId": 6, "copyCode": "BK002101", "borrowOffset": 0, "dueOffset": 14, "returnOffset": null, "renewed": 0 },
+    { "id": 11, "readerId": 6, "copyCode": "BK000601", "borrowOffset": -16, "dueOffset": -2, "returnOffset": null, "renewed": 0 },
+    { "id": 12, "readerId": 8, "copyCode": "BK000302", "borrowOffset": -3, "dueOffset": 25, "returnOffset": null, "renewed": 0 },
+    { "id": 13, "readerId": 9, "copyCode": "BK001601", "borrowOffset": -12, "dueOffset": 2, "returnOffset": null, "renewed": 1 },
+    { "id": 14, "readerId": 10, "copyCode": "BK002001", "borrowOffset": -4, "dueOffset": 10, "returnOffset": null, "renewed": 0 },
+    { "id": 15, "readerId": 10, "copyCode": "BK002002", "borrowOffset": -4, "dueOffset": 10, "returnOffset": null, "renewed": 0 },
+    { "id": 16, "readerId": 9, "copyCode": "BK000901", "borrowOffset": -30, "dueOffset": -16, "returnOffset": -14, "renewed": 0 },
+    { "id": 17, "readerId": 2, "copyCode": "BK000802", "borrowOffset": -1, "dueOffset": 13, "returnOffset": null, "renewed": 0 },
+    { "id": 18, "readerId": 3, "copyCode": "BK001901", "borrowOffset": -18, "dueOffset": -4, "returnOffset": 0, "renewed": 0 }
+  ],
+  "reservations": [
+    { "id": 1, "readerId": 1, "bookId": 20, "createdOffset": -2, "status": "WAITING" },
+    { "id": 2, "readerId": 3, "bookId": 13, "createdOffset": -1, "status": "WAITING" },
+    { "id": 3, "readerId": 9, "bookId": 4, "createdOffset": -3, "status": "READY" }
+  ],
+  "monthlyLoans": [
+    { "month": "T11", "value": 312 }, { "month": "T12", "value": 268 }, { "month": "T1", "value": 205 },
+    { "month": "T2", "value": 174 }, { "month": "T3", "value": 356 }, { "month": "T4", "value": 398 },
+    { "month": "T5", "value": 362 }, { "month": "T6", "value": 210 }, { "month": "T7", "value": 132 },
+    { "month": "T8", "value": 188 }, { "month": "T9", "value": 421 }, { "month": "T10", "value": 447 }
+  ]
+}

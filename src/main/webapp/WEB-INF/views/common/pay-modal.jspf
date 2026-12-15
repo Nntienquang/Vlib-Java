@@ -1,0 +1,32 @@
+<%-- Hộp thoại thu phí dùng chung (trang Phiếu mượn, Hồ sơ độc giả).
+     Nút mở: <button data-pay="{loanId}" data-owed="{số tiền}" data-label="..."> --%>
+<dialog class="modal" id="payModal">
+  <form method="post" id="payForm">
+    <input type="hidden" name="back" id="payBack">
+    <div class="modal-head"><h2 class="h3">Thu phí</h2><button class="btn btn-ghost btn-icon btn-sm" type="button" data-close aria-label="Đóng"><i data-lucide="x"></i></button></div>
+    <div class="modal-body stack">
+      <p class="small" id="payLabel"></p>
+      <div class="field">
+        <label class="label" for="payAmount">Số tiền thu (đồng)</label>
+        <input class="input" id="payAmount" name="amount" type="number" min="1" step="1" required>
+        <span class="hint" id="payHint"></span>
+      </div>
+    </div>
+    <div class="modal-foot"><button class="btn" type="button" data-close>Hủy</button><button class="btn btn-primary" type="submit"><i data-lucide="wallet"></i>Xác nhận đã thu</button></div>
+  </form>
+</dialog>
+<script>
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pay]');
+    if (!b) return;
+    var owed = parseInt(b.getAttribute('data-owed'), 10);
+    var f = document.getElementById('payForm');
+    f.action = VLIB.ctx + '/admin/loans/' + b.getAttribute('data-pay') + '/pay';
+    document.getElementById('payBack').value = location.pathname.substring(VLIB.ctx.length) + location.search;
+    document.getElementById('payLabel').textContent = b.getAttribute('data-label');
+    var a = document.getElementById('payAmount');
+    a.value = owed; a.max = owed;
+    document.getElementById('payHint').textContent = 'Còn nợ ' + VLib.money(owed) + '. Thu một phần thì nhập số nhỏ hơn.';
+    document.getElementById('payModal').showModal();
+  });
+</script>

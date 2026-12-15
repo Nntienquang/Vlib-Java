@@ -1,0 +1,6 @@
+# Mẫu cấu hình MySQL. Copy thành db.properties (cùng thư mục) rồi sửa mật khẩu cho đúng máy mình.
+# db.properties nằm trong .gitignore nên KHÔNG bị đưa lên GitHub.
+# Trên VPS không cần file này: đặt biến môi trường VLIB_DB_URL, VLIB_DB_USER, VLIB_DB_PASSWORD.
+db.url=jdbc:mysql://localhost:3306/vlib?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Ho_Chi_Minh
+db.user=root
+db.password=mat_khau_mysql_cua_ban

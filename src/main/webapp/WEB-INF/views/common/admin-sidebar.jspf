@@ -1,0 +1,45 @@
+<%-- Menu trái trang quản trị. Biến nav xác định mục đang chọn. --%>
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-inner">
+    <a class="brand" href="${ctx}/admin">
+      <span class="brand-mark"><i data-lucide="library-big"></i></span>
+      VLib <span class="badge badge-primary plain" style="margin-left:4px">Admin</span>
+    </a>
+
+    <a class="side-link ${nav == 'dashboard' ? 'active' : ''}" href="${ctx}/admin"><i data-lucide="layout-dashboard"></i>Tổng quan</a>
+    <a class="side-link ${nav == 'circulation' ? 'active' : ''}" href="${ctx}/admin/circulation"><i data-lucide="scan-line"></i>Mượn / trả bằng QR</a>
+
+    <div class="side-group">Kho sách</div>
+    <a class="side-link ${nav == 'books' ? 'active' : ''}" href="${ctx}/admin/books"><i data-lucide="book-copy"></i>Đầu sách</a>
+    <a class="side-link ${nav == 'labels' ? 'active' : ''}" href="${ctx}/admin/labels"><i data-lucide="qr-code"></i>Bản sao &amp; nhãn QR</a>
+    <a class="side-link ${nav == 'categories' ? 'active' : ''}" href="${ctx}/admin/categories"><i data-lucide="tags"></i>Chủ đề</a>
+    <a class="side-link ${nav == 'authors' ? 'active' : ''}" href="${ctx}/admin/authors"><i data-lucide="pen-tool"></i>Tác giả</a>
+    <a class="side-link ${nav == 'publishers' ? 'active' : ''}" href="${ctx}/admin/publishers"><i data-lucide="building-2"></i>Nhà xuất bản</a>
+    <a class="side-link ${nav == 'reviews' ? 'active' : ''}" href="${ctx}/admin/reviews"><i data-lucide="message-square-text"></i>Đánh giá</a>
+
+    <div class="side-group">Lưu thông</div>
+    <a class="side-link ${nav == 'loans' ? 'active' : ''}" href="${ctx}/admin/loans"><i data-lucide="arrow-left-right"></i>Phiếu mượn
+      <c:if test="${overdueCount > 0}"><span class="pill">${overdueCount}</span></c:if></a>
+    <a class="side-link ${nav == 'readers' ? 'active' : ''}" href="${ctx}/admin/readers"><i data-lucide="users"></i>Độc giả</a>
+    <a class="side-link ${nav == 'reports' ? 'active' : ''}" href="${ctx}/admin/reports"><i data-lucide="chart-column"></i>Báo cáo</a>
+    <a class="side-link ${nav == 'emails' ? 'active' : ''}" href="${ctx}/admin/emails"><i data-lucide="mail"></i>Nhật ký email</a>
+
+    <div class="side-group">Hệ thống</div>
+    <c:if test="${user.role == 'ADMIN'}">
+      <a class="side-link ${nav == 'users' ? 'active' : ''}" href="${ctx}/admin/users"><i data-lucide="user-cog"></i>Người dùng</a>
+      <a class="side-link ${nav == 'audit' ? 'active' : ''}" href="${ctx}/admin/audit"><i data-lucide="scroll-text"></i>Nhật ký thao tác</a>
+      <a class="side-link ${nav == 'settings' ? 'active' : ''}" href="${ctx}/admin/settings"><i data-lucide="settings-2"></i>Cài đặt</a>
+    </c:if>
+    <a class="side-link" href="${ctx}/"><i data-lucide="globe"></i>Xem trang độc giả</a>
+
+    <div class="side-foot">
+      <span class="avatar" style="--h:${user.hue}">${user.initials}</span>
+      <div class="grow">
+        <div class="small strong"><c:out value="${user.name}"/></div>
+        <div class="tiny muted">${user.roleLabel}</div>
+      </div>
+      <a class="btn btn-ghost btn-icon btn-sm" href="${ctx}/account/password" title="Đổi mật khẩu" aria-label="Đổi mật khẩu"><i data-lucide="key-round"></i></a>
+      <form method="post" action="${ctx}/logout" style="display:inline"><button type="submit" class="btn btn-ghost btn-icon btn-sm" title="Đăng xuất" aria-label="Đăng xuất"><i data-lucide="log-out"></i></button></form>
+    </div>
+  </div>
+</aside>

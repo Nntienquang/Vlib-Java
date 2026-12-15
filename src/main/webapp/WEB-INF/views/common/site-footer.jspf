@@ -1,0 +1,13 @@
+<footer class="site-footer">
+  <div class="container row-between">
+    <div class="row">
+      <span class="brand-mark" style="width:28px;height:28px"><i data-lucide="library-big"></i></span>
+      <span><b style="color:var(--ink)">Thư viện VLib</b>. Mở cửa 7:30 – 21:00, thứ Hai đến thứ Bảy.</span>
+    </div>
+    <div class="row small">
+      <a href="${ctx}/books">Tra cứu</a>
+      <a href="${ctx}/account">Tài khoản</a>
+      <a href="mailto:${fn:escapeXml(settings.email)}">${fn:escapeXml(settings.email)}</a>
+    </div>
+  </div>
+</footer>

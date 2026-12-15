@@ -1,0 +1,143 @@
+package com.vlib.controller.api;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.vlib.model.BookCopy;
+import com.vlib.model.Loan;
+import com.vlib.model.Reader;
+import com.vlib.service.Fmt;
+import com.vlib.service.LibraryService;
+
+/**
+ * API cho màn hình quét QR (circulation.js gọi bằng fetch, trả JSON).
+ * Mã bắt đầu bằng DG là thẻ độc giả, BK là bản sao sách.
+ */
+@RestController
+@RequestMapping("/api/circulation")
+public class CirculationApiController {
+
+    @Autowired
+    private LibraryService lib;
+
+    @Autowired
+    private com.vlib.service.AuditService audit;
+
+    /** Kiểm tra một mã vừa quét. Body: { code, mode: "borrow"|"return", readerCode } */
+    @PostMapping("/scan")
+    public Map<String, Object> scan(@RequestBody Map<String, String> body) {
+        String code = body.getOrDefault("code", "").trim().toUpperCase();
+        String mode = body.getOrDefault("mode", "borrow");
+
+        if (code.startsWith("DG")) {
+            if ("return".equals(mode)) return fail("Đang ở chế độ Nhận trả, chỉ cần quét mã trên sách.");
+            Reader r = lib.readerByCode(code);
+            String err = lib.canBorrow(r);
+            if (err != null) return fail(err);
+            Map<String, Object> res = ok("reader", null);
+            Map<String, Object> rd = new LinkedHashMap<>();
+            rd.put("code", r.getCode());
+            rd.put("name", r.getName());
+            rd.put("initials", r.getInitials());
+            rd.put("hue", r.getHue());
+            rd.put("type", r.getType());
+            rd.put("remaining", lib.getSettings().getMaxBooks() - r.getActiveLoans());
+            res.put("reader", rd);
+            return res;
+        }
+
+        if (code.startsWith("BK")) {
+            BookCopy c = lib.copy(code);
+            if (c == null) return fail("Không tìm thấy bản sao " + code + ".");
+            if ("return".equals(mode)) {
+                Loan l = lib.activeLoanOfCopy(code);
+                if (l == null) return fail("Cuốn " + code + " không có phiếu mượn đang mở.");
+                Map<String, Object> res = ok("copy", l.getOverdueDays() > 0
+                        ? "Trả trễ " + l.getOverdueDays() + " ngày, phí " + Fmt.money(l.getFine()) + "." : null);
+                res.put("warning", l.getOverdueDays() > 0);
+                res.put("copy", copyJson(c));
+                Map<String, Object> loan = new LinkedHashMap<>();
+                loan.put("readerName", l.getReader().getName());
+                loan.put("dueDate", l.getDueDate());
+                loan.put("overdueDays", l.getOverdueDays());
+                loan.put("fine", l.getFine());
+                res.put("loan", loan);
+                return res;
+            }
+            Reader r = lib.readerByCode(body.get("readerCode"));
+            if (r == null) return fail("Hãy quét thẻ độc giả trước khi quét sách.");
+            String err = lib.canLend(c, r);
+            if (err != null) return fail(err);
+            Map<String, Object> res = ok("copy", null);
+            res.put("copy", copyJson(c));
+            return res;
+        }
+        return fail("Mã " + code + " không đúng định dạng. Mã thẻ bắt đầu bằng DG, mã sách bắt đầu bằng BK.");
+    }
+
+    /** Tạo phiếu mượn. Body: { readerCode, copyCodes: [...] } */
+    @PostMapping("/checkout")
+    public Map<String, Object> checkout(@RequestBody Map<String, Object> body, jakarta.servlet.http.HttpServletRequest request) {
+        try {
+            @SuppressWarnings("unchecked")
+            List<String> codes = (List<String>) body.get("copyCodes");
+            if (codes == null || codes.isEmpty()) return fail("Chưa quét cuốn sách nào.");
+            String msg = lib.checkout(String.valueOf(body.get("readerCode")), codes);
+            audit.log(request, "Mượn / trả: cho mượn", msg + " Mã: " + String.join(", ", codes));
+            return ok("checkout", msg);
+        } catch (IllegalStateException e) {
+            return fail(e.getMessage());
+        }
+    }
+
+    /** Nhận trả. Body: { copyCodes: [...] } */
+    @PostMapping("/return")
+    public Map<String, Object> giveBack(@RequestBody Map<String, Object> body, jakarta.servlet.http.HttpServletRequest request) {
+        @SuppressWarnings("unchecked")
+        List<String> codes = (List<String>) body.get("copyCodes");
+        if (codes == null || codes.isEmpty()) return fail("Chưa quét cuốn sách nào.");
+        Map<String, Object> r = lib.returnCopies(codes);
+        long fine = (long) r.get("fine");
+        // Phí trễ được ghi vào công nợ của độc giả; thủ thư bấm "Thu phí" ở Phiếu mượn khi nhận tiền
+        String msg = "Đã nhận trả " + r.get("count") + " cuốn"
+                + (fine > 0 ? ". Phí trễ " + Fmt.money(fine) + " đã ghi nợ, thu tiền ở Phiếu mượn > Nợ phí" : "") + ".";
+        audit.log(request, "Mượn / trả: nhận trả", msg + " Mã: " + String.join(", ", codes));
+        Map<String, Object> res = ok("return", msg);
+        res.put("fine", fine);
+        return res;
+    }
+
+    private Map<String, Object> copyJson(BookCopy c) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("code", c.getCode());
+        m.put("title", c.getBook().getTitle());
+        m.put("author", c.getBook().getAuthor());
+        m.put("hue", c.getBook().getHue());
+        m.put("v", c.getBook().getV());
+        m.put("coverUrl", c.getBook().getCoverUrl());
+        m.put("shelf", c.getShelf());
+        return m;
+    }
+
+    private Map<String, Object> ok(String kind, String message) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("ok", true);
+        m.put("kind", kind);
+        if (message != null) m.put("message", message);
+        return m;
+    }
+
+    private Map<String, Object> fail(String message) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("ok", false);
+        m.put("message", message);
+        return m;
+    }
+}

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- server.xml cho VLib trên VPS (setup-vps.sh chép vào /opt/tomcat/conf/server.xml).
+     Tomcat chỉ nghe ở 127.0.0.1:8080; người dùng vào qua Nginx (cổng 80/443).
+     RemoteIpValve đọc X-Forwarded-Proto/For từ Nginx để Tomcat biết trang đang chạy HTTPS
+     (cookie phiên được đánh dấu Secure, link trong email đúng https://). -->
+<Server port="-1" shutdown="SHUTDOWN">
+  <Listener className="org.apache.catalina.startup.VersionLoggerListener" />
+  <Listener className="org.apache.catalina.core.AprLifecycleListener" />
+  <Listener className="org.apache.catalina.core.JreMemoryLeakPreventionListener" />
+  <Listener className="org.apache.catalina.mbeans.GlobalResourcesLifecycleListener" />
+  <Listener className="org.apache.catalina.core.ThreadLocalLeakPreventionListener" />
+
+  <Service name="Catalina">
+    <Connector port="8080" address="127.0.0.1" protocol="HTTP/1.1"
+               connectionTimeout="20000" maxPostSize="25165824" URIEncoding="UTF-8"
+               server="VLib" />
+    <Engine name="Catalina" defaultHost="localhost">
+      <Host name="localhost" appBase="webapps" unpackWARs="true" autoDeploy="false">
+        <Valve className="org.apache.catalina.valves.RemoteIpValve"
+               remoteIpHeader="X-Forwarded-For" protocolHeader="X-Forwarded-Proto"
+               internalProxies="127\.0\.0\.1|::1|0:0:0:0:0:0:0:1" />
+        <Valve className="org.apache.catalina.valves.AccessLogValve" directory="logs"
+               prefix="access" suffix=".log" pattern="%a %t &quot;%r&quot; %s %b %D" />
+        <Valve className="org.apache.catalina.valves.ErrorReportValve"
+               showReport="false" showServerInfo="false" />
+      </Host>
+    </Engine>
+  </Service>
+</Server>

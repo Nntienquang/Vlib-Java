@@ -1,0 +1,14 @@
+<%-- Thẻ sách dùng ở trang chủ và trang tra cứu. Cần biến "b". --%>
+<a class="book-card" href="${ctx}/books/${b.id}">
+  <%@ include file="/WEB-INF/views/common/book-cover.jspf" %>
+  <div>
+    <div class="title">${fn:escapeXml(b.title)}</div>
+    <div class="author">${fn:escapeXml(b.author)}</div>
+    <div class="avail mt-8">
+      <c:choose>
+        <c:when test="${b.availableCopies > 0}"><span class="badge badge-success">Còn ${b.availableCopies}/${b.totalCopies} cuốn</span></c:when>
+        <c:otherwise><span class="badge badge-warning">Đã mượn hết</span></c:otherwise>
+      </c:choose>
+    </div>
+  </div>
+</a>

@@ -1,0 +1,48 @@
+# Chép file này thành .github/workflows/ci.yml ở thư mục gốc dự án (PowerShell: mkdir .github\workflows; copy deploy\github-ci.yml .github\workflows\ci.yml)
+# Mỗi lần push hoặc mở Pull Request: GitHub dựng MySQL 8, nạp dữ liệu mẫu, build và chạy toàn bộ test JUnit
+# (gồm test DAO trên CSDL thật). Thành công thì tải được file vlib.war ở mục Artifacts của lần chạy.
+name: Build va kiem thu
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cai JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Nap CSDL mau (database/vlib.sql)
+        run: mysql -h 127.0.0.1 -uroot -proot < database/vlib.sql
+
+      - name: Build va chay test
+        env:
+          VLIB_DB_URL: jdbc:mysql://127.0.0.1:3306/vlib?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Ho_Chi_Minh
+          VLIB_DB_USER: root
+          VLIB_DB_PASSWORD: root
+        run: mvn -B package
+
+      - name: Luu file WAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: vlib-war
+          path: target/vlib.war
