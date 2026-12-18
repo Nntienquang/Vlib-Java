@@ -39,4 +39,17 @@ class PageResultTest {
         assertEquals(0, p.getFrom());
         assertFalse(p.isHasNext());
     }
+
+    @Test
+    void catDanhSachTrongBoNho() {
+        java.util.List<Integer> all = java.util.stream.IntStream.rangeClosed(1, 45).boxed().toList();
+        PageResult<Integer> p2 = PageResult.slice(all, 2, 20);
+        assertEquals(java.util.List.of(21, 22, 23), p2.getItems().subList(0, 3));
+        assertEquals(20, p2.getItems().size());
+        PageResult<Integer> last = PageResult.slice(all, 99, 20);   // vượt quá: lùi về trang cuối
+        assertEquals(3, last.getPage());
+        assertEquals(5, last.getItems().size());
+        assertEquals(41, last.getFrom());
+        assertEquals(0, PageResult.slice(java.util.List.<Integer>of(), 1, 20).getItems().size());
+    }
 }

@@ -1,5 +1,5 @@
 <%@ include file="/WEB-INF/views/common/init.jspf" %>
-<%-- Hồ sơ độc giả (US-21). Model: reader, activeLoans, history, reservations, payments, canBorrow (null = được mượn) --%>
+<%-- Hồ sơ độc giả (US-21). Model: reader, activeLoans, pg (lịch sử đã trả, PageResult), pageBase, reservations, payments, canBorrow (null = được mượn) --%>
 <c:set var="pageTitle" value="Hồ sơ độc giả" />
 <c:set var="nav" value="readers" />
 <%@ include file="/WEB-INF/views/common/head.jspf" %>
@@ -104,18 +104,18 @@
 
       <div class="grid grid-main">
         <div class="panel">
-          <div class="panel-head"><h2 class="h3">Lịch sử mượn</h2><span class="small muted">${fn:length(history)} lượt đã đóng</span></div>
-          <div class="table-wrap mt-16" style="max-height:420px;overflow:auto">
+          <div class="panel-head"><h2 class="h3">Lịch sử mượn</h2><span class="small muted">${pg.total} lượt đã trả, mới nhất trước</span></div>
+          <div class="table-wrap mt-16">
             <table class="table">
               <thead><tr><th>Phiếu</th><th>Sách</th><th>Mượn</th><th>Trả</th><th class="num">Phí</th><th class="num">Còn nợ</th><th></th></tr></thead>
               <tbody>
-                <c:if test="${empty history}"><tr><td colspan="7" class="muted" style="text-align:center;padding:28px">Chưa có.</td></tr></c:if>
-                <c:forEach items="${history}" var="l">
+                <c:if test="${empty pg.items}"><tr><td colspan="7" class="muted" style="text-align:center;padding:28px">Chưa có.</td></tr></c:if>
+                <c:forEach items="${pg.items}" var="l">
                   <tr>
                     <td class="mono small">#${l.id}</td>
                     <td><div class="small"><c:out value="${l.book.title}"/></div><c:if test="${l.lost}"><span class="badge badge-danger">Báo mất</span></c:if><c:if test="${!l.lost and l.overdueDays > 0}"><span class="tiny muted">trễ ${l.overdueDays} ngày</span></c:if></td>
                     <td class="mono small">${l.borrowDate}</td>
-                    <td class="mono small">${l.returnDate}<c:if test="${not empty l.returnedBy}"><div class="tiny muted">nhận bởi <c:out value="${l.returnedBy}"/></div></c:if></td>
+                    <td class="mono small" style="white-space:nowrap" title="${empty l.returnedBy ? '' : 'Nhận trả bởi '.concat(fn:escapeXml(l.returnedBy))}">${l.returnDate}</td>
                     <td class="num small">${l.fineText}</td>
                     <td class="num small ${l.fineOwed > 0 ? 'strong' : 'muted'}">${l.fineOwedText}</td>
                     <td><c:if test="${l.fineOwed > 0}"><button class="btn btn-sm" type="button" data-pay="${l.id}" data-owed="${l.fineOwed}" data-label="Phiếu #${l.id}: ${fn:escapeXml(l.book.title)}">Thu phí</button></c:if></td>
@@ -124,24 +124,26 @@
               </tbody>
             </table>
           </div>
+          <c:set var="pgLabel" value="lượt" />
+          <%@ include file="/WEB-INF/views/common/pagination.jspf" %>
         </div>
 
         <div class="stack">
           <div class="panel">
-            <div class="panel-head"><h2 class="h3">Đặt trước</h2></div>
+            <div class="panel-head"><h2 class="h3">Đặt trước</h2><a class="small" href="${ctx}/admin/reservations?q=${reader.code}">Lịch sử</a></div>
             <div class="panel-body stack">
               <c:if test="${empty reservations}"><p class="muted small">Không có.</p></c:if>
               <c:forEach items="${reservations}" var="r">
                 <div class="row">
                   <div class="grow"><div class="small strong"><c:out value="${r.book.title}"/></div><div class="tiny muted">Đặt ${r.createdDate} · ${r.status == 'READY' ? 'đang giữ sách' : 'thứ '.concat(r.position)}</div></div>
-                  <form action="${ctx}/admin/loans/reservations/${r.id}/cancel" method="post"><input type="hidden" name="back" value="/admin/readers/${reader.id}">
+                  <form action="${ctx}/admin/reservations/${r.id}/cancel" method="post"><input type="hidden" name="back" value="/admin/readers/${reader.id}">
                     <button class="btn btn-ghost btn-sm" type="submit" data-confirm="Hủy yêu cầu đặt trước này?">Hủy</button></form>
                 </div>
               </c:forEach>
             </div>
           </div>
           <div class="panel">
-            <div class="panel-head"><h2 class="h3">Đã nộp phí</h2></div>
+            <div class="panel-head"><h2 class="h3">Đã nộp phí</h2><c:if test="${paymentCount > 10}"><span class="small muted">10 / ${paymentCount} lần gần nhất</span></c:if></div>
             <div class="panel-body stack">
               <c:if test="${empty payments}"><p class="muted small">Chưa có lần nộp nào.</p></c:if>
               <c:forEach items="${payments}" var="p">

@@ -33,3 +33,7 @@ UPDATE book_copies c JOIN books b ON b.id = c.book_id SET c.acquired_date = b.cr
 -- Phiếu mượn: ai cho mượn, ai nhận trả
 ALTER TABLE loans ADD COLUMN issued_by VARCHAR(150) NULL,
                   ADD COLUMN returned_by VARCHAR(150) NULL;
+
+-- Đặt trước: giữ lịch sử (FULFILLED | CANCELLED | EXPIRED) thay vì xóa dòng
+ALTER TABLE reservations ADD COLUMN closed_date DATE NULL,
+                         ADD COLUMN closed_by VARCHAR(150) NULL;

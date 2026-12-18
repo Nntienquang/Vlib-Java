@@ -39,4 +39,10 @@ public class GlobalModelAdvice {
         lib.reloadIfStale();
         return lib.overdueLoans().size();
     }
+
+    /** Số yêu cầu đặt trước đang giữ sách chờ độc giả đến lấy (badge trên menu Đặt trước). */
+    @ModelAttribute("holdReadyCount")
+    public long holdReadyCount() {
+        return lib.getReservations().stream().filter(r -> com.vlib.model.Reservation.READY.equals(r.getStatus())).count();
+    }
 }

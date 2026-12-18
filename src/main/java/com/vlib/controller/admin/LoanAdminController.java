@@ -44,7 +44,6 @@ public class LoanAdminController {
         model.addAttribute("exportBase", Paging.base("/admin/loans/export", "status", status, "q", q, "from", f, "to", t));
         model.addAttribute("counts", lib.loanCounts());
         model.addAttribute("unpaidCount", lib.getLoans().stream().filter(l -> l.getFineOwed() > 0).count());
-        model.addAttribute("reservations", lib.getReservations());
         model.addAttribute("status", status);
         model.addAttribute("q", q);
         model.addAttribute("from", f == null ? "" : f.toString());
@@ -116,8 +115,9 @@ public class LoanAdminController {
 
     /** Thủ thư hủy yêu cầu đặt trước (US-31). */
     @PostMapping("/reservations/{id}/cancel")
-    public String cancelReservation(@PathVariable long id, @RequestParam(defaultValue = "/admin/loans") String back, RedirectAttributes ra) {
-        return act(ra, back, () -> lib.cancelReservation(id, null));
+    public String cancelReservation(@PathVariable long id, @RequestParam(defaultValue = "/admin/loans") String back,
+                                    jakarta.servlet.http.HttpSession session, RedirectAttributes ra) {
+        return act(ra, back, () -> lib.cancelReservation(id, null, actor(session)));
     }
 
     @GetMapping("/export")

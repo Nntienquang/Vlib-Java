@@ -1,5 +1,5 @@
 <%@ include file="/WEB-INF/views/common/init.jspf" %>
-<%-- Phiếu mượn và đặt trước. Model: pg (PageResult<Loan>), pageBase, filterBase, exportBase, back, status, q, from, to, counts, unpaidCount, reservations --%>
+<%-- Phiếu mượn và đặt trước. Model: pg (PageResult<Loan>), pageBase, filterBase, exportBase, back, status, q, from, to, counts, unpaidCount --%>
 <c:set var="pageTitle" value="Phiếu mượn" />
 <c:set var="nav" value="loans" />
 <%@ include file="/WEB-INF/views/common/head.jspf" %>
@@ -92,28 +92,7 @@
         <%@ include file="/WEB-INF/views/common/pagination.jspf" %>
       </div>
 
-      <div class="panel">
-        <div class="panel-head"><h2 class="h3">Hàng chờ đặt trước</h2><span class="small muted">Khi sách được trả, người đứng đầu hàng chờ nhận email và được giữ sách ${settings.reserveHoldDays} ngày</span></div>
-        <div class="table-wrap mt-16">
-          <table class="table">
-            <thead><tr><th>Độc giả</th><th>Sách</th><th>Ngày đặt</th><th>Vị trí</th><th>Trạng thái</th><th></th></tr></thead>
-            <tbody>
-              <c:if test="${empty reservations}"><tr><td colspan="6" class="muted" style="text-align:center;padding:28px">Không có yêu cầu đặt trước nào.</td></tr></c:if>
-              <c:forEach items="${reservations}" var="r">
-                <tr>
-                  <td><div class="row"><span class="avatar" style="--h:${r.reader.hue}">${r.reader.initials}</span><a class="strong small" href="${ctx}/admin/readers/${r.reader.id}"><c:out value="${r.reader.name}"/></a></div></td>
-                  <td class="small"><c:out value="${r.book.title}"/></td>
-                  <td class="mono small">${r.createdDate}</td>
-                  <td class="mono">${r.position}</td>
-                  <td>${r.status == 'READY' ? '<span class="badge badge-success">Đang giữ sách từ '.concat(r.readyDate).concat('</span>') : '<span class="badge badge-info">Đang chờ</span>'}</td>
-                  <td><form action="${ctx}/admin/loans/reservations/${r.id}/cancel" method="post"><input type="hidden" name="back" value="${fn:escapeXml(back)}">
-                    <button class="btn btn-ghost btn-sm" type="submit" data-confirm="Hủy yêu cầu đặt trước của ${fn:escapeXml(r.reader.name)}?">Hủy</button></form></td>
-                </tr>
-              </c:forEach>
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <p class="small muted">Hàng chờ đặt trước và sách đang giữ cho người đặt: xem ở trang <a href="${ctx}/admin/reservations">Đặt trước</a>.</p>
     </div>
   </main>
 </div>

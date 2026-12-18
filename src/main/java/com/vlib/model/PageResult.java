@@ -27,6 +27,14 @@ public class PageResult<T> {
     public static int safeSize(Integer size, int def) { return size == null || size < 1 ? def : Math.min(size, 100); }
     public static int offset(int page, int size) { return (page - 1) * size; }
 
+    /** Cắt một danh sách đã có trong bộ nhớ thành một trang (trang vượt quá thì lùi về trang cuối). */
+    public static <T> PageResult<T> slice(List<T> all, int page, int size) {
+        int pages = Math.max(1, (all.size() + size - 1) / size);
+        int p = Math.min(Math.max(1, page), pages);
+        int from = (p - 1) * size;
+        return new PageResult<>(new java.util.ArrayList<>(all.subList(from, Math.min(all.size(), from + size))), p, size, all.size());
+    }
+
     public List<T> getItems() { return items; }
     public int getPage() { return page; }
     public int getSize() { return size; }

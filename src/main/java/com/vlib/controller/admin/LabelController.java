@@ -25,11 +25,18 @@ public class LabelController {
     private LibraryService lib;
 
     @GetMapping("/admin/labels")
-    public String labels(@RequestParam(required = false) Long bookId, @RequestParam(defaultValue = "") String status, Model model) {
-        model.addAttribute("copies", lib.filterCopies(bookId, status));
+    public String labels(@RequestParam(required = false) Long bookId, @RequestParam(defaultValue = "") String status,
+                         @RequestParam(defaultValue = "") String q, @RequestParam(required = false) Integer page,
+                         @RequestParam(required = false) Integer size, Model model) {
+        List<BookCopy> all = lib.filterCopies(bookId, status, q);
+        model.addAttribute("pg", com.vlib.model.PageResult.slice(all, com.vlib.model.PageResult.safePage(page),
+                com.vlib.model.PageResult.safeSize(size, 20)));
         model.addAttribute("books", lib.getBooks());
         model.addAttribute("bookId", bookId);
         model.addAttribute("status", status);
+        model.addAttribute("q", q);
+        model.addAttribute("pageBase", com.vlib.controller.Paging.base("/admin/labels", "bookId", bookId, "status", status, "q", q));
+        model.addAttribute("printAllUrl", com.vlib.controller.Paging.base("/admin/labels/print", "bookId", bookId, "status", status, "q", q));
         return "admin/labels";
     }
 
@@ -37,6 +44,7 @@ public class LabelController {
     @PostMapping("/admin/labels/{code}/condition")
     public String condition(@PathVariable String code, @RequestParam String condition,
                             @RequestParam(required = false) Long bookId, @RequestParam(defaultValue = "") String status,
+                            @RequestParam(defaultValue = "") String q, @RequestParam(required = false) Integer page,
                             RedirectAttributes ra) {
         try {
             ra.addFlashAttribute("toast", lib.setCopyCondition(code, condition));
@@ -44,12 +52,13 @@ public class LabelController {
             ra.addFlashAttribute("toast", e.getMessage());
             ra.addFlashAttribute("toastType", "error");
         }
-        return back(bookId, status);
+        return back(bookId, status, q, page);
     }
 
     @PostMapping("/admin/labels/{code}/delete")
     public String delete(@PathVariable String code, @RequestParam(required = false) Long bookId,
-                         @RequestParam(defaultValue = "") String status, RedirectAttributes ra) {
+                         @RequestParam(defaultValue = "") String status, @RequestParam(defaultValue = "") String q,
+                         @RequestParam(required = false) Integer page, RedirectAttributes ra) {
         try {
             lib.deleteCopy(code);
             ra.addFlashAttribute("toast", "Đã xóa bản sao " + code + ".");
@@ -57,7 +66,7 @@ public class LabelController {
             ra.addFlashAttribute("toast", e.getMessage());
             ra.addFlashAttribute("toastType", "error");
         }
-        return back(bookId, status);
+        return back(bookId, status, q, page);
     }
 
     /**
@@ -67,8 +76,8 @@ public class LabelController {
      */
     @GetMapping("/admin/labels/print")
     public String print(@RequestParam(required = false) Long bookId, @RequestParam(defaultValue = "") String status,
-                        @RequestParam(defaultValue = "") String codes, Model model) {
-        List<BookCopy> list = lib.filterCopies(bookId, status).stream()
+                        @RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "") String codes, Model model) {
+        List<BookCopy> list = lib.filterCopies(bookId, status, q).stream()
                 .filter(c -> !BookCopy.RETIRED.equals(c.getCondition()) && !BookCopy.LOST.equals(c.getCondition()))
                 .toList();
         if (!codes.isBlank()) {
@@ -85,11 +94,9 @@ public class LabelController {
         return "redirect:/admin/labels/print" + (bookId == null ? "" : "?bookId=" + bookId);
     }
 
-    private static String back(Long bookId, String status) {
+    private static String back(Long bookId, String status, String q, Integer page) {
         if (!status.matches("[A-Z]{0,12}")) status = "";   // chỉ nhận mã trạng thái hợp lệ
-        StringBuilder sb = new StringBuilder("redirect:/admin/labels");
-        if (bookId != null) sb.append("?bookId=").append(bookId);
-        if (!status.isBlank()) sb.append(bookId == null ? "?" : "&").append("status=").append(status);
-        return sb.toString();
+        String url = com.vlib.controller.Paging.base("/admin/labels", "bookId", bookId, "status", status, "q", q, "page", page);
+        return "redirect:" + url.substring(0, url.length() - 1);
     }
 }

@@ -61,15 +61,23 @@ public class ReaderAdminController {
 
     /** Hồ sơ độc giả (US-21): đang mượn, lịch sử, phí, đặt trước. */
     @GetMapping("/{id}")
-    public String detail(@PathVariable long id, Model model) {
+    public String detail(@PathVariable long id, @RequestParam(required = false) Integer page,
+                         @RequestParam(required = false) Integer size, Model model) {
         Reader r = lib.reader(id);
         if (r == null) return "redirect:/admin/readers";
         List<Loan> all = lib.loansOf(id);
+        List<Loan> history = all.stream().filter(l -> l.getReturnOn() != null)
+                .sorted(java.util.Comparator.comparing(Loan::getReturnOn).reversed().thenComparing(Loan::getId, java.util.Comparator.reverseOrder()))
+                .toList();
         model.addAttribute("reader", r);
         model.addAttribute("activeLoans", lib.activeLoansOf(id));
-        model.addAttribute("history", all.stream().filter(l -> l.getReturnOn() != null).toList());
+        model.addAttribute("pg", com.vlib.model.PageResult.slice(history, com.vlib.model.PageResult.safePage(page),
+                com.vlib.model.PageResult.safeSize(size, 10)));
+        model.addAttribute("pageBase", "/admin/readers/" + id + "?");
         model.addAttribute("reservations", lib.reservationsOf(id));
-        model.addAttribute("payments", lib.paymentsOf(id));
+        java.util.List<com.vlib.model.FinePayment> pays = lib.paymentsOf(id);
+        model.addAttribute("payments", pays.subList(0, Math.min(10, pays.size())));
+        model.addAttribute("paymentCount", pays.size());
         model.addAttribute("canBorrow", lib.canBorrow(r));
         model.addAttribute("faculties", Reader.FACULTIES);
         return "admin/readers/detail";

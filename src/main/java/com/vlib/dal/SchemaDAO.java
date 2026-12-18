@@ -179,6 +179,9 @@ public class SchemaDAO extends DBContext {
         }
         addColumn("loans", "issued_by", "VARCHAR(150) NULL");
         addColumn("loans", "returned_by", "VARCHAR(150) NULL");
+        // Lịch sử đặt trước: yêu cầu đã đóng được giữ lại thay vì xóa
+        addColumn("reservations", "closed_date", "DATE NULL");
+        addColumn("reservations", "closed_by", "VARCHAR(150) NULL");
     }
 
     /** Id tác giả theo tên; chưa có thì thêm mới. */

@@ -86,14 +86,14 @@ async def main():
         m = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
         mp = await m.new_page(); await login(mp, "DG2026003", "123456")
         over = []
-        for p_ in ["/", "/books", "/books/1", "/books/4", "/account", "/account/password"]:
+        for p_ in ["/", "/books", "/books/1", "/books/4", "/account", "/account/password", "/account/profile"]:
             await mp.goto(BASE + p_); await mp.wait_for_load_state("networkidle")
             w = await mp.evaluate("document.documentElement.scrollWidth")
             if w > 392: over.append(f"{p_}={w}px")
             await mp.screenshot(path=f"shots/mobile{p_.replace('/', '_') or '_home'}.png", full_page=False)
         ma = await b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True); ap = await ma.new_page()
         await login(ap, "admin", "admin123")
-        for p_ in ["/admin", "/admin/loans", "/admin/readers/2", "/admin/authors", "/admin/publishers", "/admin/reviews"]:
+        for p_ in ["/admin", "/admin/loans", "/admin/readers/2", "/admin/authors", "/admin/publishers", "/admin/reviews", "/admin/reservations", "/admin/labels", "/admin/categories"]:
             await ap.goto(BASE + p_); await ap.wait_for_load_state("networkidle")
             w = await ap.evaluate("document.documentElement.scrollWidth")
             if w > 392: over.append(f"{p_}={w}px")

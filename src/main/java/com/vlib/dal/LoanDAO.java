@@ -112,11 +112,13 @@ public class LoanDAO extends DBContext {
                     up.setLong(1, bookId);
                     up.executeUpdate();
                 }
-                // Độc giả đã nhận sách mình đặt trước thì xóa yêu cầu đặt trước
+                // Độc giả đã nhận sách mình đặt trước: đóng yêu cầu (giữ làm lịch sử)
                 try (PreparedStatement del = connection.prepareStatement(
-                        "DELETE FROM reservations WHERE reader_id = ? AND book_id = ?")) {
-                    del.setLong(1, readerId);
-                    del.setLong(2, bookId);
+                        "UPDATE reservations SET status = 'FULFILLED', closed_date = CURDATE(), closed_by = ? "
+                      + "WHERE reader_id = ? AND book_id = ? AND status IN ('WAITING', 'READY')")) {
+                    del.setString(1, issuedBy);
+                    del.setLong(2, readerId);
+                    del.setLong(3, bookId);
                     del.executeUpdate();
                 }
             }

@@ -1,5 +1,5 @@
 <%@ include file="/WEB-INF/views/common/init.jspf" %>
-<%-- Trang cá nhân độc giả. Model: reader, activeLoans, history, reservations, payments, unpaid, recommended --%>
+<%-- Trang cá nhân độc giả. Model: reader, activeLoans, pg (lịch sử đã trả), pageBase, reservations, closedReservations, payments, unpaid, recommended --%>
 <c:set var="pageTitle" value="Sách của tôi" />
 <c:set var="nav" value="account" />
 <%@ include file="/WEB-INF/views/common/head.jspf" %>
@@ -7,12 +7,13 @@
 <%@ include file="/WEB-INF/views/common/site-header.jspf" %>
 
 <main class="container" style="padding-bottom:64px">
-  <div class="page-head row-between">
+  <div class="page-head row-between" style="flex-wrap:wrap;gap:12px">
     <div>
       <h1 class="h1">Chào <c:out value="${reader.shortName}"/></h1>
       <p class="muted mt-8">Đưa mã QR trên thẻ cho thủ thư mỗi khi mượn hoặc trả sách.</p>
     </div>
-    <div class="row">
+    <div class="row" style="flex-wrap:wrap">
+      <a class="btn" href="${ctx}/account/profile"><i data-lucide="user-pen"></i>Thông tin cá nhân</a>
       <a class="btn" href="${ctx}/account/password"><i data-lucide="key-round"></i>Đổi mật khẩu</a>
       <form method="post" action="${ctx}/logout" style="display:inline"><button type="submit" class="btn"><i data-lucide="log-out"></i>Đăng xuất</button></form>
     </div>
@@ -114,19 +115,25 @@
               </form>
             </div>
           </c:forEach>
+          <c:if test="${not empty closedReservations}">
+            <div class="tiny muted" style="margin-top:6px">Đã kết thúc gần đây</div>
+            <c:forEach items="${closedReservations}" var="r">
+              <div class="small"><div><c:out value="${r.book.title}"/></div><div class="tiny muted">${r.statusLabel} · <span class="mono">${r.closedDate}</span></div></div>
+            </c:forEach>
+          </c:if>
         </div>
       </div>
     </div>
   </div>
 
   <div class="panel mt-24">
-    <div class="panel-head"><h2 class="h3">Lịch sử mượn</h2></div>
+    <div class="panel-head"><h2 class="h3">Lịch sử mượn</h2><span class="small muted">${pg.total} lượt đã trả</span></div>
     <div class="table-wrap mt-16">
       <table class="table">
         <thead><tr><th>Sách</th><th>Mã bản sao</th><th>Ngày mượn</th><th>Ngày trả</th><th>Tình trạng</th><th class="num">Phí</th><th class="num">Còn nợ</th></tr></thead>
         <tbody>
-          <c:if test="${empty history}"><tr><td colspan="7" class="muted" style="text-align:center;padding:28px">Chưa có lượt mượn nào đã trả.</td></tr></c:if>
-          <c:forEach items="${history}" var="l">
+          <c:if test="${empty pg.items}"><tr><td colspan="7" class="muted" style="text-align:center;padding:28px">Chưa có lượt mượn nào đã trả.</td></tr></c:if>
+          <c:forEach items="${pg.items}" var="l">
             <tr>
               <td><a class="strong" href="${ctx}/books/${l.book.id}"><c:out value="${l.book.title}"/></a></td>
               <td class="mono">${l.copyCode}</td>
@@ -145,11 +152,13 @@
         </tbody>
       </table>
     </div>
+    <c:set var="pgLabel" value="lượt" />
+    <%@ include file="/WEB-INF/views/common/pagination.jspf" %>
   </div>
 
   <c:if test="${not empty payments}">
     <div class="panel mt-24">
-      <div class="panel-head"><h2 class="h3">Lịch sử nộp phí</h2></div>
+      <div class="panel-head"><h2 class="h3">Lịch sử nộp phí</h2><c:if test="${paymentCount > 10}"><span class="small muted">10 / ${paymentCount} lần gần nhất</span></c:if></div>
       <div class="table-wrap mt-16">
         <table class="table">
           <thead><tr><th>Thời gian</th><th>Sách</th><th>Nội dung</th><th class="num">Số tiền</th></tr></thead>

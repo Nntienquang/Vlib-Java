@@ -121,7 +121,7 @@ def eligible(n=1, exclude=()):
     return codes[:n] if n > 1 else codes[0]
 
 def free_copy(desc=False):
-    return db.val("select bc.code from book_copies bc where bc.status='GOOD' and not exists (select 1 from loans l where l.copy_code=bc.code and l.return_date is null) and not exists (select 1 from reservations r where r.book_id=bc.book_id) order by bc.code " + ("desc" if desc else "") + " limit 1")
+    return db.val("select bc.code from book_copies bc where bc.status='GOOD' and not exists (select 1 from loans l where l.copy_code=bc.code and l.return_date is null) and not exists (select 1 from reservations r where r.book_id=bc.book_id and r.status in ('WAITING','READY')) order by bc.code " + ("desc" if desc else "") + " limit 1")
 
 # ============================ ĐĂNG NHẬP, PHÂN QUYỀN ============================
 
@@ -854,7 +854,7 @@ def t():
 @case("TC-CIR-06", "Mượn / trả QR", "Vượt số cuốn tối đa (5)", "Độc giả đang mượn 2", "Cho mượn thêm 4 cuốn", "", "Báo chỉ được mượn thêm 3 cuốn, không tạo phiếu nào")
 def t():
     c = librarian(); _, code = S["r1"]
-    free = [r["code"] for r in db.q("select bc.code from book_copies bc where bc.status='GOOD' and not exists (select 1 from loans l where l.copy_code=bc.code and l.return_date is null) and not exists (select 1 from reservations r where r.book_id=bc.book_id) order by bc.code limit 4")]
+    free = [r["code"] for r in db.q("select bc.code from book_copies bc where bc.status='GOOD' and not exists (select 1 from loans l where l.copy_code=bc.code and l.return_date is null) and not exists (select 1 from reservations r where r.book_id=bc.book_id and r.status in ('WAITING','READY')) order by bc.code limit 4")]
     n0 = db.val("select count(*) from loans")
     res = checkout(c, code, free)
     check(not res["ok"] and "chỉ được mượn thêm 3" in res["message"], str(res))
@@ -1044,7 +1044,7 @@ def t():
     rid = db.val(f"select r.id from reservations r join readers rd on rd.id=r.reader_id where rd.code='DG2026004' and r.book_id={S['rs_book']}")
     c.get("/account"); r = c.post(f"/account/reservations/{rid}/cancel")
     check(toast(r)[0] == "Đã hủy yêu cầu đặt trước.", str(toast(r)))
-    nxt = db.one(f"select rd.code, r.status from reservations r join readers rd on rd.id=r.reader_id where r.book_id={S['rs_book']}")
+    nxt = db.one(f"select rd.code, r.status from reservations r join readers rd on rd.id=r.reader_id where r.book_id={S['rs_book']} and r.status in ('WAITING','READY')")
     check(nxt and nxt["code"] == "DG2026003" and nxt["status"] == "READY", str(nxt))
     return "DG2026003 chuyển READY"
 
@@ -1062,10 +1062,12 @@ def t():
     db.q(f"update reservations set ready_date = DATE_SUB(CURDATE(), INTERVAL 5 DAY) where book_id={S['rs_book']}")
     r = admin().post("/admin/emails/run")
     check("1 yêu cầu giữ sách quá hạn bị hủy" in toast(r)[0], str(toast(r)))
-    check(db.val(f"select count(*) from reservations where book_id={S['rs_book']}") == "0", "Yêu cầu còn")
+    check(db.val(f"select count(*) from reservations where book_id={S['rs_book']} and status in ('WAITING','READY')") == "0", "Yêu cầu còn")
+    check(db.val(f"select count(*) from reservations where book_id={S['rs_book']} and status='EXPIRED' and closed_date is not null") == "1",
+          "Không lưu lịch sử 'Hết hạn giữ'")
     return toast(r)[0]
 
-@case("TC-RS-08", "Đặt trước", "Người đặt đến mượn: yêu cầu tự xóa", "Độc giả đặt trước sách READY", "Thủ thư thu nợ cũ (nếu có) rồi cho người đó mượn", "",
+@case("TC-RS-08", "Đặt trước", "Người đặt đến mượn: yêu cầu chuyển sang Đã nhận sách", "Độc giả đặt trước sách READY", "Thủ thư thu nợ cũ (nếu có) rồi cho người đó mượn", "",
       "Phiếu mượn tạo được; yêu cầu đặt trước của người đó bị xóa")
 def t():
     res = checkout(librarian(), "DG2026007", ["BK000401"]) if False else None
@@ -1076,13 +1078,64 @@ def t():
     for x in db.q(f"select l.id from loans l join readers rd on rd.id=l.reader_id where rd.code='{rd['code']}' and l.return_date is not null"):
         lib_.post(f"/admin/loans/{x['id']}/pay", {"amount": ""})   # nộp hết nợ cũ (nếu có) trước khi mượn
     res = checkout(lib_, rd["code"], [code])
-    check(res["ok"] and db.val(f"select count(*) from reservations where id={rd['id']}") == "0", str(res))
+    check(res["ok"] and db.val(f"select status from reservations where id={rd['id']}") == "FULFILLED", str(res))
     return f"{rd['code']} mượn {code}, yêu cầu đã xóa"
+
+@case("TC-RS-10", "Đặt trước", "Trang Đặt trước: tab, tìm kiếm, phân trang, lịch sử", "Dữ liệu mẫu có yêu cầu đã nhận / đã hủy / hết hạn",
+      "Mở /admin/reservations; bấm từng tab; tìm theo mã thẻ; sang trang 2; thủ thư hủy một yêu cầu đang chờ", "",
+      "Mỗi tab chỉ hiện đúng trạng thái; tìm đúng độc giả; trang 2 khác trang 1; yêu cầu bị hủy chuyển sang tab Đã hủy kèm người hủy")
+def t():
+    c = librarian()
+    page = c.get("/admin/reservations").text
+    check("Đặt trước" in page and "Đang giữ sách" in page and "Đã nhận" in page, "Thiếu trang hoặc tab")
+    for st, label in (("FULFILLED", "Đã nhận sách"), ("CANCELLED", "Đã hủy"), ("EXPIRED", "Hết hạn giữ")):
+        n = int(db.val(f"select count(*) from reservations where status='{st}'"))
+        r = c.get(f"/admin/reservations?status={st}&size=50").text
+        check(n == 0 or f"/ <span class=\"mono\">{n}</span>" in r, f"Tab {st}: tổng không khớp {n}")
+        check("Hủy</button>" not in r, f"Tab {st} vẫn có nút Hủy")
+    total = int(db.val("select count(*) from reservations"))
+    p1 = c.get("/admin/reservations?size=10").text; p2 = c.get("/admin/reservations?size=10&page=2").text
+    check(total <= 10 or p1 != p2, "Trang 2 giống trang 1")
+    code = db.val("select rd.code from reservations x join readers rd on rd.id=x.reader_id where x.status='FULFILLED' limit 1")
+    r = c.get(f"/admin/reservations?q={code}").text
+    names = set(re.findall(r'<div class="tiny muted mono">(DG\d+)</div>', r)); check(names == {code}, f"Tìm {code} ra {names}")
+    # thủ thư hủy một yêu cầu đang chờ: ghi người hủy
+    bid = new_book(c, "QA Sách Đặt Trước Trang", copies=1); cp = db.val(f"select code from book_copies where book_id={bid}")
+    lender = eligible(); checkout(c, lender, [cp])
+    rid_reader = db.val(f"select id from readers where code<>'{lender}' and status='ACTIVE' order by id desc limit 1")
+    db.q(f"insert into reservations (reader_id, book_id, created_date, status) values ({rid_reader}, {bid}, CURDATE(), 'WAITING')")
+    xid = db.val(f"select id from reservations where book_id={bid}")
+    c.get("/admin/reservations?status=WAITING")
+    r = c.post(f"/admin/reservations/{xid}/cancel", {"back": "/admin/reservations?status=WAITING"})
+    check("Đã hủy đặt trước" in (toast(r)[0] or ""), str(toast(r)))
+    row = db.one(f"select status, closed_by, closed_date is not null as d from reservations where id={xid}")
+    check(row["status"] == "CANCELLED" and row["closed_by"] == "thuthu" and row["d"] in ("1", "true"), str(row))
+    check("bởi thuthu" in c.get(f"/admin/reservations?status=CANCELLED&q=QA Sách Đặt Trước Trang").text, "Lịch sử không hiện người hủy")
+    give_back(c, [cp])
+    return f"{total} yêu cầu; tab, tìm, phân trang, lịch sử hủy đều đúng"
+
+@case("TC-RS-11", "Đặt trước", "Mỗi độc giả đặt trước tối đa bằng số sách được mượn", "Cài đặt: tối đa 5 cuốn",
+      "Độc giả mới đặt trước 6 đầu sách đang hết", "", "5 yêu cầu đầu được nhận, yêu cầu thứ 6 bị từ chối kèm lý do")
+def t():
+    c = librarian(); rid, code = new_reader(c, "QA Đặt Nhiều", "qa.datnhieu@st.vlib.edu.vn")
+    lenders = eligible(6, exclude=(code,))
+    books = []
+    for i in range(6):
+        bid = new_book(c, f"QA Hết Sách {i}", copies=1); cp = db.val(f"select code from book_copies where book_id={bid}")
+        res = checkout(c, lenders[i], [cp]); check(res.get("ok"), str(res)); books.append((bid, cp))
+    rd = Client(); rd.login("qa.datnhieu@st.vlib.edu.vn", "123456")
+    msgs = []
+    for bid, _ in books:
+        rd.get(f"/books/{bid}"); r = rd.post(f"/books/{bid}/reserve"); msgs.append(toast(r))
+    n = int(db.val(f"select count(*) from reservations where reader_id={rid} and status in ('WAITING','READY')"))
+    check(n == 5 and msgs[-1][1] == "error" and "tối đa" in msgs[-1][0], f"{n} yêu cầu; {msgs[-1]}")
+    for _, cp in books: give_back(c, [cp])
+    return msgs[-1][0]
 
 @case("TC-RS-09", "Đặt trước", "Độc giả tự gia hạn ở trang Sách của tôi", "Độc giả có phiếu chưa gia hạn, không ai đặt", "Bấm Gia hạn", "",
       "Báo 'Đã gia hạn thêm 14 ngày.'")
 def t():
-    row = db.one("select l.id, rd.code from loans l join readers rd on rd.id=l.reader_id join book_copies bc on bc.code=l.copy_code where l.return_date is null and l.due_date >= CURDATE() and l.renewed=0 and not exists (select 1 from reservations r where r.book_id=bc.book_id) and rd.status='ACTIVE' limit 1")
+    row = db.one("select l.id, rd.code from loans l join readers rd on rd.id=l.reader_id join book_copies bc on bc.code=l.copy_code where l.return_date is null and l.due_date >= CURDATE() and l.renewed=0 and not exists (select 1 from reservations r where r.book_id=bc.book_id and r.status in ('WAITING','READY')) and rd.status='ACTIVE' limit 1")
     c = Client(); c.login(row["code"], "123456"); c.get("/account")
     r = c.post(f"/account/loans/{row['id']}/renew"); check(toast(r)[0] == "Đã gia hạn thêm 14 ngày.", str(toast(r)))
     r = c.post(f"/account/loans/{row['id']}/renew"); check(toast(r)[1] == "error" and "tối đa" in toast(r)[0], str(toast(r)))
@@ -1153,7 +1206,7 @@ def t():
 def t():
     a = admin(); base = {"maxBooks": "5", "finePerDay": "2000", "renewTimes": "1", "reserveHoldDays": "3", "remindBeforeDays": "2", "email": "thuvien@vlib.edu.vn"}
     a.post("/admin/settings", dict(base, loanDays="21"))
-    code = db.val("select bc.code from book_copies bc where bc.status='GOOD' and not exists (select 1 from loans l where l.copy_code=bc.code and l.return_date is null) and not exists (select 1 from reservations r where r.book_id=bc.book_id) order by bc.code limit 1")
+    code = db.val("select bc.code from book_copies bc where bc.status='GOOD' and not exists (select 1 from loans l where l.copy_code=bc.code and l.return_date is null) and not exists (select 1 from reservations r where r.book_id=bc.book_id and r.status in ('WAITING','READY')) order by bc.code limit 1")
     res = checkout(a, eligible(), [code])
     a.post("/admin/settings", dict(base, loanDays="14"))
     check(res["ok"] and vn(TODAY + timedelta(days=21)) in res["message"], str(res))
@@ -1237,6 +1290,98 @@ def t():
     check("/login" in x.get("/admin").url, "Tài khoản đã xóa vẫn dùng được phiên cũ")
     check(int(db.val("select count(*) from audit_logs where username='qa.xoatk'")) == logs, "Mất nhật ký thao tác")
     return toast(r)[0]
+
+@case("TC-AC-05", "Trang độc giả", "Độc giả tự sửa thông tin cá nhân", "Đăng nhập DG2026006 (đăng nhập bằng mã thẻ)",
+      "Mở Thông tin cá nhân; sửa SĐT, địa chỉ, ngày sinh; thử SĐT 'abc', ngày sinh năm sau; gửi kèm name/email/studentCode", "",
+      "Lưu SĐT, địa chỉ, ngày sinh; dữ liệu sai báo lỗi dưới ô; họ tên, email, mã SV không đổi được")
+def t():
+    rd = Client(); check(rd.login("DG2026006", "123456").url.endswith("/account"), "Không đăng nhập được DG2026006")
+    before = db.one("select name, email, student_code from readers where code='DG2026006'")
+    page = rd.get("/account/profile").text; check("Thông tin cá nhân" in page and before["student_code"] in page, "Thiếu trang")
+    r = rd.post("/account/profile", {"phone": "0911 222 333", "gender": "Nữ", "birthDate": "2004-12-01", "address": "45 Lê Lợi, Vinh",
+                                     "name": "Đổi Tên", "email": "hack@x.vn", "studentCode": "HACK1234"})
+    check("Đã lưu thông tin cá nhân" in (toast(r)[0] or ""), str(toast(r)))
+    row = db.one("select name, email, student_code, phone, address, birth_date from readers where code='DG2026006'")
+    check(row["phone"] == "0911 222 333" and row["address"] == "45 Lê Lợi, Vinh" and str(row["birth_date"]).startswith("2004-12-01"), str(row))
+    check(row["name"] == before["name"] and row["email"] == before["email"] and row["student_code"] == before["student_code"], "Tự đổi được trường in trên thẻ")
+    r = rd.post("/account/profile", {"phone": "abc", "birthDate": f"{date.today().year + 1}-01-01", "address": ""})
+    check("Số điện thoại" in r.text and "Ngày sinh không hợp lệ" in r.text, "Không báo lỗi dưới ô")
+    check(Client().get("/account/profile").url.endswith("/login?next=%2Fvlib%2Faccount%2Fprofile") or "/login" in Client().get("/account/profile").url, "Khách mở được")
+    return "Sửa được thông tin liên hệ, không sửa được thông tin trên thẻ"
+
+# ============================ PHÂN TRANG MỌI DANH SÁCH ============================
+
+@case("TC-PG-01", "Phân trang", "Bản sao: 20 dòng mỗi trang, tìm theo mã / tên sách, giữ trang sau thao tác", "267 bản sao mẫu",
+      "Mở /admin/labels; sang trang 2; tìm BK0001; tìm 'clean code'; đổi 50/trang; đánh dấu Hỏng một bản ở trang 2", "",
+      "Mỗi trang 20 bản, trang 2 khác trang 1; tìm đúng; sau thao tác quay lại đúng trang 2 với bộ lọc cũ")
+def t():
+    c = librarian(); total = int(db.val("select count(*) from book_copies"))
+    p1 = c.get("/admin/labels").text; p2 = c.get("/admin/labels?page=2").text
+    c1 = re.findall(r'data-label-check="([A-Z0-9]+)"', p1); c2 = re.findall(r'data-label-check="([A-Z0-9]+)"', p2)
+    check(len(c1) == 20 and len(c2) == 20 and not set(c1) & set(c2), f"{len(c1)}/{len(c2)}")
+    check(f'<span class="mono">{total}</span> bản sao' in p1, "Thiếu tổng số bản sao")
+    r = c.get("/admin/labels?q=BK0001").text; codes = re.findall(r'data-label-check="([A-Z0-9]+)"', r)
+    check(codes and all(x.startswith("BK0001") for x in codes), str(codes))
+    title = db.val("select b.title from books b join book_copies c on c.book_id=b.id limit 1")
+    r = c.get("/admin/labels", params={"q": title.lower()}).text
+    check(len(re.findall(r'data-label-check=', r)) == int(db.val(f"select count(*) from book_copies c join books b on b.id=c.book_id where b.title='{title}'")), "Tìm theo tên sách sai")
+    check(len(re.findall(r'data-label-check=', c.get("/admin/labels?size=50").text)) == 50, "Không đổi được 50/trang")
+    code = next(x for x in c2 if db.val(f"select status from book_copies where code='{x}'") == "GOOD"
+                and db.val(f"select count(*) from loans where copy_code='{x}' and return_date is null") == "0")
+    r = c.post(f"/admin/labels/{code}/condition", {"condition": "DAMAGED", "bookId": "", "status": "", "q": "", "page": "2"})
+    check(r.url.endswith("/admin/labels?page=2"), f"Không quay lại trang 2: {r.url}")
+    c.post(f"/admin/labels/{code}/condition", {"condition": "GOOD", "page": "2"})
+    check("/admin/labels/print?q=BK0001" in c.get("/admin/labels?q=BK0001").text, "Nút in tất cả không giữ bộ lọc")
+    return f"{total} bản sao, 20/trang"
+
+@case("TC-PG-02", "Phân trang", "Trang vượt quá trang cuối thì về trang cuối", "",
+      "Mở page=999 ở 12 danh sách: đầu sách, bản sao, chủ đề, tác giả, NXB, đánh giá, độc giả, phiếu mượn, đặt trước, người dùng, email, nhật ký", "",
+      "Mọi trang chuyển về trang cuối còn dữ liệu, không hiện bảng trống 'Hiển thị 19961–…'")
+def t():
+    a = admin(); bad = []
+    for path in ("/admin/books", "/admin/labels", "/admin/categories", "/admin/authors", "/admin/publishers", "/admin/reviews",
+                 "/admin/readers", "/admin/loans", "/admin/reservations", "/admin/users", "/admin/emails", "/admin/audit", "/books"):
+        r = a.get(path + "?page=999")
+        m = re.search(r'Hiển thị <b class="mono">(\d+)–(\d+)</b> / <span class="mono">(\d+)</span>', r.text)
+        # hợp lệ: đã chuyển về trang cuối (URL đổi) hoặc trang hiện đúng dữ liệu của trang cuối
+        if not m or int(m.group(1)) > int(m.group(3)) or int(m.group(2)) != int(m.group(3)): bad.append(path)
+    check(not bad, f"Không về trang cuối: {bad}")
+    r = a.get("/admin/loans?status=RETURNED&page=999"); check("status=RETURNED" in r.url, f"Mất bộ lọc khi về trang cuối: {r.url}")
+    return "13 danh sách về trang cuối, giữ bộ lọc"
+
+@case("TC-PG-03", "Phân trang", "Lịch sử mượn của độc giả, trang Sách của tôi, đánh giá sách có phân trang", "DG2026004 có 77 lượt đã trả",
+      "Mở hồ sơ DG2026004 trang 1, 2; độc giả DG2026005 mở Sách của tôi trang 2; sách có 7 đánh giá mở trang 2", "",
+      "10 lượt mỗi trang, mới nhất trước, trang 2 khác trang 1; đánh giá 5 mỗi trang")
+def t():
+    c = librarian(); rid = db.val("select id from readers where code='DG2026004'")
+    n = int(db.val(f"select count(*) from loans where reader_id={rid} and return_date is not null"))
+    p1 = c.get(f"/admin/readers/{rid}").text; p2 = c.get(f"/admin/readers/{rid}?page=2").text
+    hist = lambda t: re.findall(r'<td class="mono small">#(\d+)</td>', t.split("Lịch sử mượn", 1)[1])
+    l1 = hist(p1); l2 = hist(p2)
+    check(len(l1) == 10 and len(l2) == 10 and not set(l1) & set(l2), f"{len(l1)}/{len(l2)}")
+    newest = db.val(f"select id from loans where reader_id={rid} and return_date is not null order by return_date desc, id desc limit 1")
+    check(l1[0] == newest, f"Không mới nhất trước: {l1[0]} vs {newest}")
+    check(f"{n} lượt đã trả" in p1, "Thiếu tổng số lượt")
+    rd = Client(); check(rd.login("DG2026005", "123456").url.endswith("/account"), "Không đăng nhập được DG2026005")
+    a1 = rd.get("/account").text; a2 = rd.get("/account?page=2").text
+    check("lượt đã trả" in a1 and a1 != a2, "Trang Sách của tôi chưa phân trang")
+    bid = db.val("select id from books where id=2")
+    readers_ = [x["id"] for x in db.q(f"select id from readers where id not in (select reader_id from reviews where book_id={bid}) limit 4")]
+    for i, rr in enumerate(readers_):
+        db.q(f"insert into reviews (book_id, reader_id, stars, comment, created_at, hidden) values ({bid}, {rr}, 4, 'QA đánh giá phân trang {i}', NOW(), 0)")
+    total = int(db.val(f"select count(*) from reviews where book_id={bid} and hidden=0"))
+    b1 = Client().get(f"/books/{bid}").text; b2 = Client().get(f"/books/{bid}?page=2").text
+    check(b1.count('class="review-item"') == 5 and b2.count('class="review-item"') == total - 5, f"{total} đánh giá: {b1.count('review-item')}/{b2.count('review-item')}")
+    db.q(f"delete from reviews where comment like 'QA đánh giá phân trang%'")
+    return f"{n} lượt, 10/trang; {total} đánh giá, 5/trang"
+
+@case("TC-PG-04", "Phân trang", "Chủ đề: tìm kiếm không dấu và phân trang", "Có các chủ đề mẫu", "Tìm 'cong nghe', tìm 'xyz'", "",
+      "Tìm không dấu ra Công nghệ thông tin; không có kết quả thì báo trống")
+def t():
+    c = librarian(); r = c.get("/admin/categories", params={"q": "cong nghe"}).text
+    check("Công nghệ thông tin" in r and r.count("data-edit-category=") == 1, "Tìm không dấu sai")
+    r = c.get("/admin/categories?q=xyzxyz").text; check("Chưa có chủ đề nào" in r, "Không báo trống")
+    return "Tìm không dấu đúng"
 
 # ============================ THÔNG TIN CHI TIẾT (Sprint 5) ============================
 

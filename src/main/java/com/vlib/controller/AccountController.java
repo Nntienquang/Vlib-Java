@@ -23,18 +23,64 @@ public class AccountController {
     private LibraryService lib;
 
     @GetMapping("/account")
-    public String account(HttpSession session, Model model) {
+    public String account(HttpSession session, @org.springframework.web.bind.annotation.RequestParam(required = false) Integer page,
+                          @org.springframework.web.bind.annotation.RequestParam(required = false) Integer size, Model model) {
         SessionUser u = (SessionUser) session.getAttribute("user");
         if (u.getReaderId() == null) return "redirect:/admin"; // thủ thư/quản trị không có thẻ độc giả
         long id = u.getReaderId();
         model.addAttribute("reader", lib.reader(id));
         model.addAttribute("activeLoans", lib.activeLoansOf(id));
-        model.addAttribute("history", lib.historyOf(id));
+        model.addAttribute("pg", com.vlib.model.PageResult.slice(lib.historyOf(id), com.vlib.model.PageResult.safePage(page),
+                com.vlib.model.PageResult.safeSize(size, 10)));
+        model.addAttribute("pageBase", "/account?");
         model.addAttribute("reservations", lib.reservationsOf(id));
-        model.addAttribute("payments", lib.paymentsOf(id));
+        // 5 yêu cầu đặt trước đã kết thúc gần nhất (đã nhận / hủy / hết hạn giữ)
+        model.addAttribute("closedReservations", lib.pageReservations("", "", id, 1, 20).getItems().stream()
+                .filter(x -> !x.isActive()).limit(5).toList());
+        java.util.List<com.vlib.model.FinePayment> pays = lib.paymentsOf(id);
+        model.addAttribute("payments", pays.subList(0, Math.min(10, pays.size())));
+        model.addAttribute("paymentCount", pays.size());
         model.addAttribute("unpaid", lib.loansOf(id).stream().filter(l -> l.getFineOwed() > 0).toList());
         model.addAttribute("recommended", lib.recommend(id, 4));
         return "account/index";
+    }
+
+    /** Thông tin cá nhân: độc giả tự sửa số điện thoại, giới tính, ngày sinh, địa chỉ. */
+    @GetMapping("/account/profile")
+    public String profile(HttpSession session, Model model) {
+        SessionUser u = (SessionUser) session.getAttribute("user");
+        if (u.getReaderId() == null) return "redirect:/admin/profile";
+        model.addAttribute("reader", lib.reader(u.getReaderId()));
+        return "account/profile";
+    }
+
+    @PostMapping("/account/profile")
+    public String saveProfile(@org.springframework.web.bind.annotation.RequestParam(defaultValue = "") String phone,
+                              @org.springframework.web.bind.annotation.RequestParam(defaultValue = "") String gender,
+                              @org.springframework.web.bind.annotation.RequestParam(defaultValue = "") String birthDate,
+                              @org.springframework.web.bind.annotation.RequestParam(defaultValue = "") String address,
+                              HttpSession session, Model model, RedirectAttributes ra) {
+        SessionUser u = (SessionUser) session.getAttribute("user");
+        if (u.getReaderId() == null) return "redirect:/admin/profile";
+        FormErrors e = new FormErrors();
+        e.phone("phone", phone);
+        e.gender("gender", gender);
+        e.birthDate("birthDate", birthDate);
+        e.maxLength("address", address, 255, "Địa chỉ");
+        if (e.hasAny()) {
+            com.vlib.model.Reader r = lib.reader(u.getReaderId());
+            com.vlib.model.Reader shown = new com.vlib.model.Reader();
+            shown.setCode(r.getCode()); shown.setStudentCode(r.getStudentCode()); shown.setType(r.getType()); shown.setName(r.getName());
+            shown.setEmail(r.getEmail()); shown.setFaculty(r.getFaculty()); shown.setClassName(r.getClassName());
+            shown.setExpiryDate(r.getExpiryDate());
+            shown.setPhone(phone); shown.setGender(gender); shown.setBirthDate(birthDate); shown.setAddress(address);
+            model.addAttribute("reader", shown);
+            model.addAttribute("errors", e.getMap());
+            return "account/profile";
+        }
+        lib.updateOwnProfile(u.getReaderId(), phone, gender, birthDate, address);
+        ra.addFlashAttribute("toast", "Đã lưu thông tin cá nhân.");
+        return "redirect:/account";
     }
 
     /** Độc giả tự hủy đặt trước (US-31). */

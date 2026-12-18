@@ -32,6 +32,12 @@
       <mvc:exclude-mapping path="/resources/**" />
       <bean class="com.vlib.config.AuditInterceptor" />
     </mvc:interceptor>
+    <!-- Trang vượt quá trang cuối thì chuyển về trang cuối (mọi danh sách có phân trang) -->
+    <mvc:interceptor>
+      <mvc:mapping path="/**" />
+      <mvc:exclude-mapping path="/resources/**" />
+      <bean class="com.vlib.config.PagingInterceptor" />
+    </mvc:interceptor>
   </mvc:interceptors>
 
   <!-- Bật @Scheduled: email nhắc hạn lúc 7:00, hủy giữ sách quá hạn mỗi giờ (lớp com.vlib.job.DailyJobs) -->

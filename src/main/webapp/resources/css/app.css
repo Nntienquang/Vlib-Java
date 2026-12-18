@@ -704,3 +704,6 @@ dialog.modal[open] { animation: pop .25s var(--ease); }
 .info-grid dd.empty { color: var(--muted); font-weight: 400; }
 .side-foot a.side-me { color: inherit; text-decoration: none; min-width: 0; }
 .side-foot a.side-me:hover .strong { text-decoration: underline; }
+/* Nhiều tab trên màn hình hẹp: cuộn ngang trong khung thay vì làm tràn trang */
+.toolbar .tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.toolbar .tabs > a { white-space: nowrap; }

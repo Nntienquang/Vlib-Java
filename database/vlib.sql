@@ -141,8 +141,10 @@ CREATE TABLE reservations (
   reader_id    INT NOT NULL,
   book_id      INT NOT NULL,
   created_date DATE NOT NULL,
-  status       VARCHAR(10) NOT NULL DEFAULT 'WAITING',  -- WAITING | READY
+  status       VARCHAR(10) NOT NULL DEFAULT 'WAITING',  -- WAITING | READY | FULFILLED | CANCELLED | EXPIRED
   ready_date   DATE NULL,                                -- ngày bắt đầu giữ sách (Sprint 2)
+  closed_date  DATE NULL,                                -- ngày nhận sách / hủy / hết hạn giữ (Sprint 5)
+  closed_by    VARCHAR(150) NULL,                        -- người hủy hoặc thủ thư giao sách; NULL = hệ thống
   FOREIGN KEY (reader_id) REFERENCES readers(id) ON DELETE CASCADE,
   FOREIGN KEY (book_id)   REFERENCES books(id)   ON DELETE CASCADE
 );
@@ -2638,3 +2640,16 @@ UPDATE authors SET birth_year = CASE name
   WHEN 'Trần Trọng Kim' THEN 1883
   WHEN 'Đào Duy Anh' THEN 1904
   ELSE birth_year END;
+
+-- Lịch sử đặt trước (demo): một phần phiếu cũ là sách độc giả đã đặt trước rồi đến nhận; vài yêu cầu bị hủy / hết hạn giữ
+INSERT INTO reservations (reader_id, book_id, created_date, status, ready_date, closed_date, closed_by)
+SELECT l.reader_id, c.book_id, DATE_SUB(l.borrow_date, INTERVAL 4 DAY), 'FULFILLED', DATE_SUB(l.borrow_date, INTERVAL 1 DAY), l.borrow_date, l.issued_by
+FROM loans l JOIN book_copies c ON c.code = l.copy_code WHERE l.return_date IS NOT NULL AND l.id % 23 = 0;
+INSERT INTO reservations (reader_id, book_id, created_date, status, ready_date, closed_date, closed_by)
+SELECT l.reader_id, c.book_id, DATE_SUB(l.borrow_date, INTERVAL 9 DAY), 'CANCELLED', NULL, DATE_SUB(l.borrow_date, INTERVAL 6 DAY), 'DG2026' 
+FROM loans l JOIN book_copies c ON c.code = l.copy_code WHERE l.return_date IS NOT NULL AND l.id % 97 = 0;
+INSERT INTO reservations (reader_id, book_id, created_date, status, ready_date, closed_date, closed_by)
+SELECT l.reader_id, c.book_id, DATE_SUB(l.borrow_date, INTERVAL 12 DAY), 'EXPIRED', DATE_SUB(l.borrow_date, INTERVAL 8 DAY), DATE_SUB(l.borrow_date, INTERVAL 5 DAY), NULL
+FROM loans l JOIN book_copies c ON c.code = l.copy_code WHERE l.return_date IS NOT NULL AND l.id % 89 = 0;
+UPDATE reservations x JOIN users u ON u.reader_id = x.reader_id SET x.closed_by = u.username WHERE x.status = 'CANCELLED';
+

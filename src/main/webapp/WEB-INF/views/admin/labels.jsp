@@ -1,5 +1,5 @@
 <%@ include file="/WEB-INF/views/common/init.jspf" %>
-<%-- Bản sao & nhãn QR. Model: copies, books, bookId, status. Ảnh QR lấy từ /qr/{code} (ZXing) --%>
+<%-- Bản sao & nhãn QR. Model: pg (PageResult<BookCopy>), pageBase, printAllUrl, q, books, bookId, status. Ảnh QR lấy từ /qr/{code} (ZXing) --%>
 <c:set var="pageTitle" value="Bản sao và nhãn QR" />
 <c:set var="nav" value="labels" />
 <%@ include file="/WEB-INF/views/common/head.jspf" %>
@@ -15,7 +15,8 @@
           <p class="muted">Theo dõi tình trạng từng cuốn, đánh dấu hỏng, mất, thanh lý và in nhãn QR dán lên sách.</p>
         </div>
         <div class="row">
-          <button class="btn btn-primary" type="button" id="printLabels"><i data-lucide="printer"></i>In nhãn / Lưu PDF</button>
+          <a class="btn" href="${ctx}${printAllUrl}" target="_blank" title="In mọi bản sao khớp bộ lọc, không chỉ trang này"><i data-lucide="files"></i>In tất cả theo bộ lọc</a>
+          <button class="btn btn-primary" type="button" id="printLabels"><i data-lucide="printer"></i>In bản đã chọn</button>
         </div>
       </div>
 
@@ -36,19 +37,20 @@
             <option value="LOST" ${status == 'LOST' ? 'selected' : ''}>Mất</option>
             <option value="RETIRED" ${status == 'RETIRED' ? 'selected' : ''}>Đã thanh lý</option>
           </select>
-          <span class="small muted" style="margin-left:auto">${fn:length(copies)} bản sao</span>
+          <div class="input-icon"><i data-lucide="search"></i>
+            <input class="input" name="q" value="${fn:escapeXml(q)}" placeholder="Mã bản sao hoặc tên sách" aria-label="Tìm bản sao"></div>
         </form>
-        <div class="table-wrap" style="max-height:560px;overflow:auto">
+        <div class="table-wrap">
           <table class="table">
             <thead><tr><th><input type="checkbox" checked data-check-all aria-label="Chọn tất cả để in"></th><th>Mã bản sao</th><th>Sách</th><th>Kệ</th><th>Ngày nhập</th><th class="num">Lượt mượn</th><th>Tình trạng</th><th></th></tr></thead>
             <tbody>
-              <c:if test="${empty copies}"><tr><td colspan="8" class="muted" style="text-align:center;padding:40px">Không có bản sao nào khớp bộ lọc.</td></tr></c:if>
-              <c:forEach items="${copies}" var="cp">
+              <c:if test="${empty pg.items}"><tr><td colspan="8" class="muted" style="text-align:center;padding:40px">Không có bản sao nào khớp bộ lọc.</td></tr></c:if>
+              <c:forEach items="${pg.items}" var="cp">
                 <tr>
                   <td><input type="checkbox" ${cp.condition == 'GOOD' || cp.condition == 'DAMAGED' ? 'checked' : 'disabled'} data-label-check="${cp.code}" aria-label="Chọn ${cp.code}"></td>
                   <td class="mono strong">${cp.code}</td>
                   <td class="small"><c:out value="${cp.book.title}"/></td>
-                  <td class="mono small"><c:out value="${cp.shelf}"/></td>
+                  <td class="mono small" style="white-space:nowrap"><c:out value="${cp.shelf}"/></td>
                   <td class="mono small">${cp.acquiredDate}</td>
                   <td class="num small">${cp.loanCount}</td>
                   <td>
@@ -67,29 +69,29 @@
                         <c:choose>
                           <c:when test="${cp.condition == 'GOOD'}">
                             <form action="${ctx}/admin/labels/${cp.code}/condition" method="post">
-                              <input type="hidden" name="condition" value="DAMAGED"><input type="hidden" name="bookId" value="${bookId}"><input type="hidden" name="status" value="${fn:escapeXml(status)}">
+                              <input type="hidden" name="condition" value="DAMAGED"><input type="hidden" name="bookId" value="${bookId}"><input type="hidden" name="status" value="${fn:escapeXml(status)}"><input type="hidden" name="q" value="${fn:escapeXml(q)}"><input type="hidden" name="page" value="${pg.page}">
                               <button class="btn btn-ghost btn-sm" type="submit" data-confirm="Đánh dấu ${cp.code} bị hỏng? Bản hỏng không cho mượn.">Hỏng</button>
                             </form>
                             <form action="${ctx}/admin/labels/${cp.code}/condition" method="post">
-                              <input type="hidden" name="condition" value="LOST"><input type="hidden" name="bookId" value="${bookId}"><input type="hidden" name="status" value="${fn:escapeXml(status)}">
+                              <input type="hidden" name="condition" value="LOST"><input type="hidden" name="bookId" value="${bookId}"><input type="hidden" name="status" value="${fn:escapeXml(status)}"><input type="hidden" name="q" value="${fn:escapeXml(q)}"><input type="hidden" name="page" value="${pg.page}">
                               <button class="btn btn-ghost btn-sm" type="submit" data-confirm="Đánh dấu ${cp.code} bị mất (không có người mượn)?">Mất</button>
                             </form>
                           </c:when>
                           <c:otherwise>
                             <form action="${ctx}/admin/labels/${cp.code}/condition" method="post">
-                              <input type="hidden" name="condition" value="GOOD"><input type="hidden" name="bookId" value="${bookId}"><input type="hidden" name="status" value="${fn:escapeXml(status)}">
+                              <input type="hidden" name="condition" value="GOOD"><input type="hidden" name="bookId" value="${bookId}"><input type="hidden" name="status" value="${fn:escapeXml(status)}"><input type="hidden" name="q" value="${fn:escapeXml(q)}"><input type="hidden" name="page" value="${pg.page}">
                               <button class="btn btn-ghost btn-sm" type="submit" data-confirm="Khôi phục ${cp.code} về tình trạng tốt, cho mượn lại?">Khôi phục</button>
                             </form>
                           </c:otherwise>
                         </c:choose>
                         <c:if test="${cp.condition != 'RETIRED'}">
                           <form action="${ctx}/admin/labels/${cp.code}/condition" method="post">
-                            <input type="hidden" name="condition" value="RETIRED"><input type="hidden" name="bookId" value="${bookId}"><input type="hidden" name="status" value="${fn:escapeXml(status)}">
+                            <input type="hidden" name="condition" value="RETIRED"><input type="hidden" name="bookId" value="${bookId}"><input type="hidden" name="status" value="${fn:escapeXml(status)}"><input type="hidden" name="q" value="${fn:escapeXml(q)}"><input type="hidden" name="page" value="${pg.page}">
                             <button class="btn btn-ghost btn-sm" type="submit" data-confirm="Thanh lý ${cp.code}? Bản này không còn tính vào kho.">Thanh lý</button>
                           </form>
                         </c:if>
                         <form action="${ctx}/admin/labels/${cp.code}/delete" method="post">
-                          <input type="hidden" name="bookId" value="${bookId}"><input type="hidden" name="status" value="${fn:escapeXml(status)}">
+                          <input type="hidden" name="bookId" value="${bookId}"><input type="hidden" name="status" value="${fn:escapeXml(status)}"><input type="hidden" name="q" value="${fn:escapeXml(q)}"><input type="hidden" name="page" value="${pg.page}">
                           <button class="btn btn-ghost btn-icon btn-sm" type="submit" ${cp.loanCount > 0 ? 'disabled title="Đã có lịch sử mượn, chỉ thanh lý được"' : 'title="Xóa bản nhập nhầm"'} aria-label="Xóa bản sao"
                                   data-confirm="Xóa hẳn bản sao ${cp.code}? Chỉ dùng khi nhập nhầm."><i data-lucide="trash-2"></i></button>
                         </form>
@@ -101,6 +103,8 @@
             </tbody>
           </table>
         </div>
+        <c:set var="pgLabel" value="bản sao" />
+        <%@ include file="/WEB-INF/views/common/pagination.jspf" %>
         <p class="small muted" style="padding:12px 20px">Bản đang được mượn không đổi tình trạng ở đây: nếu độc giả làm mất, bấm <b>Báo mất</b> ở trang Phiếu mượn để tính tiền đền. Bản đã có lịch sử mượn chỉ thanh lý, không xóa.</p>
       </div>
     </div>

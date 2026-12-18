@@ -18,7 +18,8 @@ public class ReservationDAO extends DBContext {
 
     public List<Reservation> getAll(Map<Long, Reader> readers, Map<Long, Book> books) {
         List<Reservation> list = new ArrayList<>();
-        String sql = "SELECT * FROM reservations ORDER BY id";
+        // Chỉ nạp yêu cầu còn hiệu lực; lịch sử (đã nhận / hủy / hết hạn) đọc theo trang bằng search()
+        String sql = "SELECT * FROM reservations WHERE status IN ('WAITING', 'READY') ORDER BY id";
         try (PreparedStatement st = connection.prepareStatement(sql);
              ResultSet rs = st.executeQuery()) {
             while (rs.next()) {
@@ -54,12 +55,96 @@ public class ReservationDAO extends DBContext {
 
     /** Hủy một yêu cầu đặt trước. Các vị trí phía sau tự lùi lên vì vị trí tính theo thứ tự id. */
     public void delete(long id) {
-        try (PreparedStatement st = connection.prepareStatement("DELETE FROM reservations WHERE id = ?")) {
-            st.setLong(1, id);
+        close(id, Reservation.CANCELLED, null);
+    }
+
+    /** Đóng yêu cầu (CANCELLED / EXPIRED / FULFILLED), giữ lại làm lịch sử. */
+    public void close(long id, String status, String by) {
+        try (PreparedStatement st = connection.prepareStatement(
+                "UPDATE reservations SET status = ?, closed_date = CURDATE(), closed_by = ? WHERE id = ? AND status IN ('WAITING', 'READY')")) {
+            st.setString(1, status);
+            st.setString(2, by);
+            st.setLong(3, id);
             st.executeUpdate();
         } catch (SQLException e) {
             throw new DataException(e);
         }
+    }
+
+    /**
+     * Trang quản lý đặt trước: lọc theo trạng thái (rỗng = tất cả), tìm theo tên / mã thẻ độc giả hoặc tên sách,
+     * readerId khác null = chỉ của một độc giả. Mới nhất lên trước.
+     */
+    public com.vlib.model.PageResult<Reservation> search(String status, String q, Long readerId, int page, int size,
+                                                         Map<Long, Reader> readers, Map<Long, Book> books) {
+        String where = " FROM reservations x JOIN readers r ON r.id = x.reader_id JOIN books b ON b.id = x.book_id "
+                     + "WHERE (? = '' OR x.status = ?) AND (? = '' OR r.name LIKE ? OR r.code LIKE ? OR b.title LIKE ?) "
+                     + "AND (? = -1 OR x.reader_id = ?)";
+        String st = status == null ? "" : status, k = q == null ? "" : q.trim(), like = "%" + k + "%";
+        long rid = readerId == null ? -1 : readerId;
+        try {
+            long total;
+            try (PreparedStatement ps = connection.prepareStatement("SELECT COUNT(*)" + where)) {
+                bind(ps, st, k, like, rid);
+                try (ResultSet rs = ps.executeQuery()) { rs.next(); total = rs.getLong(1); }
+            }
+            List<Reservation> list = new ArrayList<>();
+            try (PreparedStatement ps = connection.prepareStatement("SELECT x.*" + where + " ORDER BY x.id DESC LIMIT ? OFFSET ?")) {
+                bind(ps, st, k, like, rid);
+                ps.setInt(9, size);
+                ps.setInt(10, com.vlib.model.PageResult.offset(page, size));
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        Reservation x = map(rs, readers, books);
+                        if (x != null) list.add(x);
+                    }
+                }
+            }
+            return new com.vlib.model.PageResult<>(list, page, size, total);
+        } catch (SQLException e) {
+            throw new DataException(e);
+        }
+    }
+
+    /** Số yêu cầu theo từng trạng thái (cho các tab). */
+    public Map<String, Long> countByStatus() {
+        Map<String, Long> m = new java.util.HashMap<>();
+        try (PreparedStatement ps = connection.prepareStatement("SELECT status, COUNT(*) FROM reservations GROUP BY status");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) m.put(rs.getString(1), rs.getLong(2));
+        } catch (SQLException e) {
+            throw new DataException(e);
+        }
+        return m;
+    }
+
+    private static void bind(PreparedStatement ps, String st, String k, String like, long rid) throws SQLException {
+        ps.setString(1, st);
+        ps.setString(2, st);
+        ps.setString(3, k);
+        ps.setString(4, like);
+        ps.setString(5, like);
+        ps.setString(6, like);
+        ps.setLong(7, rid);
+        ps.setLong(8, rid);
+    }
+
+    private static Reservation map(ResultSet rs, Map<Long, Reader> readers, Map<Long, Book> books) throws SQLException {
+        Reader r = readers.get(rs.getLong("reader_id"));
+        Book b = books.get(rs.getLong("book_id"));
+        if (r == null || b == null) return null;
+        Reservation x = new Reservation();
+        x.setId(rs.getLong("id"));
+        x.setReader(r);
+        x.setBook(b);
+        x.setCreatedDate(Fmt.date(rs.getDate("created_date").toLocalDate()));
+        x.setStatus(rs.getString("status"));
+        Date ready = rs.getDate("ready_date");
+        x.setReadyOn(ready == null ? null : ready.toLocalDate());
+        Date closed = rs.getDate("closed_date");
+        x.setClosedDate(closed == null ? "" : Fmt.date(closed.toLocalDate()));
+        x.setClosedBy(rs.getString("closed_by"));
+        return x;
     }
 
     /** Người đứng đầu hàng chờ của đầu sách chuyển sang READY (sách được giữ từ hôm nay). Trả về id hoặc null. */

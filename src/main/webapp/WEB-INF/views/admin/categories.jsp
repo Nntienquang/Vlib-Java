@@ -12,18 +12,22 @@
       <div class="content-head">
         <div>
           <h1 class="h1">Chủ đề</h1>
-          <p class="muted">${fn:length(categoryList)} chủ đề. Chỉ xóa được chủ đề không còn đầu sách nào.</p>
+          <p class="muted">${totalCategories} chủ đề. Chỉ xóa được chủ đề không còn đầu sách nào.</p>
         </div>
       </div>
 
       <div class="grid grid-aside">
         <div class="panel">
+          <form class="toolbar" action="${ctx}/admin/categories" method="get" role="search">
+            <div class="input-icon"><i data-lucide="search"></i>
+              <input class="input" name="q" value="${fn:escapeXml(q)}" placeholder="Tìm chủ đề" aria-label="Tìm chủ đề"></div>
+          </form>
           <div class="table-wrap">
             <table class="table">
               <thead><tr><th>Tên chủ đề</th><th>Mã</th><th class="num">Số đầu sách</th><th></th></tr></thead>
               <tbody>
-                <c:if test="${empty categoryList}"><tr><td colspan="4" class="muted" style="text-align:center;padding:40px">Chưa có chủ đề nào. Thêm chủ đề đầu tiên ở khung bên cạnh.</td></tr></c:if>
-                <c:forEach items="${categoryList}" var="cg">
+                <c:if test="${empty pg.items}"><tr><td colspan="4" class="muted" style="text-align:center;padding:40px">Chưa có chủ đề nào. Thêm chủ đề đầu tiên ở khung bên cạnh.</td></tr></c:if>
+                <c:forEach items="${pg.items}" var="cg">
                   <tr>
                     <td><div class="strong"><c:out value="${cg.name}"/></div><c:if test="${not empty cg.description}"><div class="tiny muted"><c:out value="${cg.description}"/></div></c:if></td>
                     <td class="mono small">${cg.slug}</td>
@@ -43,6 +47,8 @@
               </tbody>
             </table>
           </div>
+          <c:set var="pgLabel" value="chủ đề" />
+          <%@ include file="/WEB-INF/views/common/pagination.jspf" %>
         </div>
 
         <form class="panel" action="${ctx}/admin/categories" method="post" data-validate>

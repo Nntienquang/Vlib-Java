@@ -22,8 +22,18 @@ public class CategoryAdminController {
     private LibraryService lib;
 
     @GetMapping
-    public String list(Model model) {
-        model.addAttribute("categoryList", lib.categoriesWithCount());
+    public String list(@RequestParam(defaultValue = "") String q, @RequestParam(required = false) Integer page,
+                       @RequestParam(required = false) Integer size, Model model) {
+        String k = LibraryService.normalize(q);
+        java.util.List<java.util.Map<String, Object>> all = lib.categoriesWithCount().stream()
+                .filter(c -> k.isEmpty() || LibraryService.normalize(String.valueOf(c.get("name"))).contains(k)
+                        || String.valueOf(c.get("slug")).contains(k))
+                .toList();
+        model.addAttribute("pg", com.vlib.model.PageResult.slice(all, com.vlib.model.PageResult.safePage(page),
+                com.vlib.model.PageResult.safeSize(size, 20)));
+        model.addAttribute("totalCategories", lib.getCategories().size());
+        model.addAttribute("q", q);
+        model.addAttribute("pageBase", com.vlib.controller.Paging.base("/admin/categories", "q", q));
         return "admin/categories";
     }
 

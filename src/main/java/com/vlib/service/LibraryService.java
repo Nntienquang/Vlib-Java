@@ -4,6 +4,7 @@ import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -490,9 +491,16 @@ public class LibraryService {
     }
 
     public List<BookCopy> filterCopies(Long bookId, String status) {
+        return filterCopies(bookId, status, "");
+    }
+
+    /** q: tìm theo mã bản sao hoặc tên sách, không phân biệt hoa thường và dấu. */
+    public List<BookCopy> filterCopies(Long bookId, String status, String q) {
+        String k = q == null ? "" : normalize(q.trim());
         return copies.stream()
                 .filter(c -> bookId == null || c.getBookId() == bookId)
                 .filter(c -> status == null || status.isBlank() || c.getStatus().equals(status))
+                .filter(c -> k.isEmpty() || normalize(c.getCode()).contains(k) || normalize(c.getBook().getTitle()).contains(k))
                 .toList();
     }
 
@@ -735,6 +743,10 @@ public class LibraryService {
         Reader rd = reader(readerId);
         if (rd == null || !"ACTIVE".equals(rd.getStatus()))
             throw new IllegalStateException("Thẻ của bạn đang bị khóa hoặc đã hết hạn, chưa đặt trước được. Hãy liên hệ thư viện.");
+        long active = reservationsOf(readerId).size();
+        if (active >= settings.getMaxBooks())
+            throw new IllegalStateException("Bạn đã có " + active + " yêu cầu đặt trước, tối đa " + settings.getMaxBooks()
+                    + ". Hãy hủy bớt hoặc nhận sách trước khi đặt thêm.");
         if (b.getAvailableCopies() > 0)
             throw new IllegalStateException("“" + b.getTitle() + "” đang còn " + b.getAvailableCopies() + " cuốn trên kệ, bạn đến thư viện mượn trực tiếp, không cần đặt trước.");
         try (ReservationDAO dao = new ReservationDAO()) { dao.insert(readerId, bookId); }
@@ -1051,6 +1063,21 @@ public class LibraryService {
         return reader(id);
     }
 
+    /** Độc giả tự sửa thông tin liên hệ; các trường in trên thẻ giữ nguyên. */
+    public synchronized Reader updateOwnProfile(long id, String phone, String gender, String birthDate, String address) {
+        Reader cur = reader(id);
+        if (cur == null) throw new IllegalStateException("Không tìm thấy thẻ độc giả.");
+        Reader f = new Reader();
+        f.setId(id);
+        f.setName(cur.getName()); f.setEmail(cur.getEmail()); f.setType(cur.getType());
+        f.setFaculty(cur.getFaculty()); f.setClassName(cur.getClassName()); f.setStudentCode(cur.getStudentCode());
+        f.setPhone(phone == null ? "" : phone.trim());
+        f.setGender(gender); f.setBirthDate(birthDate); f.setAddress(address == null ? "" : address.trim());
+        try (ReaderDAO dao = new ReaderDAO()) { dao.update(f); }
+        reload();
+        return reader(id);
+    }
+
     public boolean studentCodeExists(String code, Long excludeReaderId) {
         if (code == null || code.isBlank()) return false;
         try (ReaderDAO dao = new ReaderDAO()) { return dao.studentCodeExists(code.trim(), excludeReaderId); }
@@ -1139,6 +1166,24 @@ public class LibraryService {
 
     /* =================== Sprint 2: đặt trước (US-31, US-32) =================== */
 
+    /** Trang Đặt trước (thủ thư) và lịch sử đặt trước của một độc giả. */
+    public com.vlib.model.PageResult<Reservation> pageReservations(String status, String q, Long readerId, int page, int size) {
+        Map<Long, Reader> rm = new HashMap<>(); readers.forEach(r -> rm.put(r.getId(), r));
+        Map<Long, Book> bm = new HashMap<>(); books.forEach(b -> bm.put(b.getId(), b));
+        com.vlib.model.PageResult<Reservation> pg;
+        try (ReservationDAO dao = new ReservationDAO()) { pg = dao.search(status, q, readerId, page, size, rm, bm); }
+        // Vị trí trong hàng chờ lấy từ danh sách đang hiệu lực
+        for (Reservation x : pg.getItems()) {
+            Reservation live = reservation(x.getId());
+            if (live != null) x.setPosition(live.getPosition());
+        }
+        return pg;
+    }
+
+    public Map<String, Long> reservationCounts() {
+        try (ReservationDAO dao = new ReservationDAO()) { return dao.countByStatus(); }
+    }
+
     public Reservation reservation(long id) {
         return reservations.stream().filter(r -> r.getId() == id).findFirst().orElse(null);
     }
@@ -1148,13 +1193,18 @@ public class LibraryService {
      * Nếu yêu cầu đang giữ sách (READY) thì chuyển sách giữ cho người kế tiếp trong hàng chờ.
      */
     public synchronized String cancelReservation(long id, Long readerId) {
+        return cancelReservation(id, readerId, null);
+    }
+
+    /** actor: tên đăng nhập người hủy, lưu vào lịch sử đặt trước. */
+    public synchronized String cancelReservation(long id, Long readerId, String actor) {
         reload();
         Reservation r = reservation(id);
         if (r == null || (readerId != null && r.getReader().getId() != readerId))
             throw new IllegalStateException("Không tìm thấy yêu cầu đặt trước.");
         Long promoted = null;
         try (ReservationDAO dao = new ReservationDAO()) {
-            dao.delete(id);
+            dao.close(id, Reservation.CANCELLED, actor);
             if (Reservation.READY.equals(r.getStatus())) promoted = dao.promoteNext(r.getBook().getId());
         }
         reload();
@@ -1169,7 +1219,7 @@ public class LibraryService {
         int n = 0;
         try (ReservationDAO dao = new ReservationDAO()) {
             for (long[] x : dao.expiredHolds(settings.getReserveHoldDays())) {
-                dao.delete(x[0]);
+                dao.close(x[0], Reservation.EXPIRED, null);
                 n++;
                 Long p = dao.promoteNext(x[1]);
                 if (p != null) promoted.add(p);

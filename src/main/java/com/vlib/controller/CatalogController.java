@@ -42,7 +42,7 @@ public class CatalogController {
     }
 
     @GetMapping("/books/{id}")
-    public String detail(@PathVariable long id, HttpSession session, Model model) {
+    public String detail(@PathVariable long id, @RequestParam(required = false) Integer page, HttpSession session, Model model) {
         Book book = lib.book(id);
         if (book == null) return "error/404";
         model.addAttribute("book", book);
@@ -54,7 +54,9 @@ public class CatalogController {
             model.addAttribute("myReview", lib.myReview(id, u.getReaderId()));
             model.addAttribute("canReview", lib.canReview(u.getReaderId(), id));
         }
-        model.addAttribute("reviews", lib.reviewsOf(id));
+        // Đánh giá: 5 mỗi trang, mới nhất trước
+        model.addAttribute("pg", com.vlib.model.PageResult.slice(lib.reviewsOf(id), com.vlib.model.PageResult.safePage(page), 5));
+        model.addAttribute("pageBase", "/books/" + id + "?");
         return "catalog/detail";
     }
 

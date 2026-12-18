@@ -169,7 +169,7 @@ Trình duyệt ──► AuthFilter (Servlet Filter) ──► DispatcherServlet
 - **Không thêm thư viện mới**: Excel đọc/ghi bằng `java.util.zip` + XML, email gửi bằng Socket SMTP, PDF in bằng trình duyệt (Lưu dưới dạng PDF).
 - **CSDL tự nâng cấp** khi chạy (`dal/SchemaDAO`). Muốn dữ liệu demo mới nhất thì chạy lại `database/vlib.sql`.
 - **Gửi email thật bằng Gmail**: xem hướng dẫn trong `src/main/resources/mail.properties`. Mặc định chỉ ghi vào Nhật ký email.
-- **Kiểm thử**: `mvn test` hoặc Eclipse Run As > JUnit Test (54 test, gồm test DAO) và `tools/qa` (155 ca HTTP + 6 ca giao diện, xem `tools/qa/README.md`).
+- **Kiểm thử**: `mvn test` hoặc Eclipse Run As > JUnit Test (55 test, gồm test DAO) và `tools/qa` (162 ca HTTP + 8 ca giao diện, xem `tools/qa/README.md`).
 
 ## 7c. Sprint 4: tác giả, nhà xuất bản, đánh giá (đã xong, đã kiểm thử)
 
@@ -212,6 +212,9 @@ Trình duyệt ──► AuthFilter (Servlet Filter) ──► DispatcherServlet
 | `books` | `language` | Form sách, trang sách, xuất Excel |
 | `book_copies` | `acquired_date` (ngày nhập kho) | Trang Bản sao |
 | `loans` | `issued_by`, `returned_by` (thủ thư cho mượn / nhận trả) | Trang Phiếu mượn, hồ sơ độc giả, xuất Excel |
+| `reservations` | `closed_date`, `closed_by`; trạng thái thêm `FULFILLED` (đã nhận), `CANCELLED` (đã hủy), `EXPIRED` (hết hạn giữ) | Trang Đặt trước (`/admin/reservations`): yêu cầu đã đóng được giữ làm lịch sử thay vì xóa |
+
+Phân trang: mọi danh sách đều chia trang và giữ bộ lọc khi chuyển trang (đầu sách, bản sao, chủ đề, tác giả, NXB, đánh giá, độc giả, phiếu mượn, đặt trước, người dùng, email, nhật ký thao tác, tra cứu, lịch sử mượn trong hồ sơ độc giả và trang Sách của tôi, đánh giá ở trang sách). Mở trang vượt quá trang cuối thì tự về trang cuối (`config/PagingInterceptor`). Độc giả tự sửa số điện thoại, địa chỉ, giới tính, ngày sinh ở `/account/profile`.
 
 CSDL cũ tự thêm các cột này khi chạy ứng dụng (`SchemaDAO.upgradeSprint5`); script chạy tay: `database/migrations/S5_profile_fields.sql`. Muốn có dữ liệu mẫu cho các cột mới thì chạy lại `database/vlib.sql`.
 

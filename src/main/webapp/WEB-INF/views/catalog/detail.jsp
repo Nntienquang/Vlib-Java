@@ -1,5 +1,5 @@
 <%@ include file="/WEB-INF/views/common/init.jspf" %>
-<%-- Chi tiết sách. Model: book, copies, related, myReservation, reviews, myReview, canReview --%>
+<%-- Chi tiết sách. Model: book, copies, related, myReservation, pg (đánh giá, 5 mỗi trang), pageBase, myReview, canReview --%>
 <c:set var="pageTitle" value="${fn:escapeXml(book.title)}" />
 <c:set var="nav" value="catalog" />
 <%@ include file="/WEB-INF/views/common/head.jspf" %>
@@ -91,8 +91,8 @@
     <div class="grid grid-aside">
       <div class="panel">
         <div class="panel-body">
-          <c:if test="${empty reviews}"><p class="muted">Chưa có đánh giá nào. Hãy là người đầu tiên chia sẻ cảm nhận.</p></c:if>
-          <c:forEach items="${reviews}" var="rv">
+          <c:if test="${empty pg.items}"><p class="muted">Chưa có đánh giá nào. Hãy là người đầu tiên chia sẻ cảm nhận.</p></c:if>
+          <c:forEach items="${pg.items}" var="rv">
             <div class="review-item">
               <div class="row-between">
                 <span class="strong"><c:out value="${rv.readerName}"/></span>
@@ -103,6 +103,8 @@
             </div>
           </c:forEach>
         </div>
+        <c:set var="pgLabel" value="đánh giá" /><c:set var="pgNoSize" value="${true}" />
+        <%@ include file="/WEB-INF/views/common/pagination.jspf" %>
       </div>
 
       <div class="panel">
