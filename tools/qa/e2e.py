@@ -1826,6 +1826,33 @@ def t():
     check(Client().get("/covers/" + new).status_code == 404 and "has-img" not in c.get("/books/2").text.split("Cùng chủ đề")[0], "Ảnh vẫn còn")
     return "Thay và bỏ ảnh đúng"
 
+@case("TC-COV-05", "Ảnh bìa", "Dữ liệu mẫu có sẵn ảnh bìa đóng gói trong mã nguồn", "Chạy vlib.sql mới", "Mở trang chủ, /books; tải /covers/book-1-00000000.jpg", "",
+      "Sách mẫu có cover_url; ảnh mẫu trả JPEG; tên không có file trả 404")
+def t():
+    # sách 2 và 3 do TC-COV-01..06 đổi ảnh, nên kiểm 98 sách còn lại
+    n = int(db.val("select count(*) from books where id <= 100 and id not in (2, 3) and cover_url = concat('book-', id, '-00000000.jpg')"))
+    check(n == 98, f"Chỉ {n}/98 sách có ảnh mẫu")
+    g = Client()
+    for bid in (1, 40, 100):
+        r = g.get(f"/covers/book-{bid}-00000000.jpg")
+        check(r.status_code == 200 and r.content[:3] == b"\xff\xd8\xff" and r.headers.get("Content-Type", "").startswith("image/jpeg"), f"Sách {bid}: HTTP {r.status_code}")
+    check(g.get("/covers/book-999-00000000.jpg").status_code == 404, "Tên không có file không trả 404")
+    home = g.get("/").text; cat = g.get("/books").text
+    check(home.count("has-img") >= 4 and cat.count("has-img") >= 10, "Trang chủ / tra cứu chưa hiện ảnh")
+    return f"{n} sách có ảnh mẫu; trang tra cứu hiện {cat.count('has-img')} ảnh"
+
+@case("TC-COV-06", "Ảnh bìa", "Tải ảnh mới thay ảnh mẫu, ảnh mẫu không bị ảnh hưởng", "Sách 3 đang dùng ảnh mẫu", "Sửa sách 3, tải PNG mới, Lưu", "",
+      "Sách 3 dùng ảnh vừa tải; file ảnh mẫu vẫn đọc được (không xóa trong WAR)")
+def t():
+    c = admin(); c.get("/admin/books/3/edit")
+    r = c.post("/admin/books/3", cover_form(3), files={"coverFile": ("b3.png", tiny_png(), "image/png")})
+    check("Đã lưu" in msg(r), msg(r))
+    name = db.val("select cover_url from books where id=3")
+    check(re.fullmatch(r"book-3-[0-9a-f]{8}\.png", name or "") and name != "book-3-00000000.jpg", str(name))
+    check(Client().get("/covers/" + name).status_code == 200, "Ảnh mới không đọc được")
+    check(Client().get("/covers/book-3-00000000.jpg").status_code == 200, "Ảnh mẫu bị mất")
+    return f"Sách 3 dùng {name}"
+
 # ============================ TRANG ĐỘC GIẢ, GIAO DIỆN ============================
 
 @case("TC-AC-01", "Trang độc giả", "Trang Sách của tôi hiện phí, lịch sử nộp, gợi ý", "qa.reader1 có lịch sử nộp phí", "Đăng nhập, mở /account", "",

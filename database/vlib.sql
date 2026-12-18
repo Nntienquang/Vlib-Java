@@ -4,6 +4,8 @@
 -- Ngày tháng dùng CURDATE() nên mỗi lần chạy lại, dữ liệu demo
 -- (sách sắp đến hạn, quá hạn...) luôn đúng với ngày hôm nay.
 -- =========================================================
+-- Workbench bật sẵn "Safe Updates" (lỗi 1175 với UPDATE không lọc theo khóa); chỉ tắt trong phiên chạy file này
+SET SQL_SAFE_UPDATES = 0;
 DROP DATABASE IF EXISTS vlib;
 CREATE DATABASE vlib CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE vlib;
@@ -2653,3 +2655,8 @@ SELECT l.reader_id, c.book_id, DATE_SUB(l.borrow_date, INTERVAL 12 DAY), 'EXPIRE
 FROM loans l JOIN book_copies c ON c.code = l.copy_code WHERE l.return_date IS NOT NULL AND l.id % 89 = 0;
 UPDATE reservations x JOIN users u ON u.reader_id = x.reader_id SET x.closed_by = u.username WHERE x.status = 'CANCELLED';
 
+
+-- Ảnh bìa mẫu cho 100 đầu sách: file nằm trong mã nguồn (src/main/resources/seed-covers/book-{id}-00000000.jpg),
+-- đóng gói cùng WAR. Đầu sách thêm sau này thì thủ thư tải ảnh lên ở trang sửa sách (lưu vào VLIB_UPLOAD_DIR/covers).
+UPDATE books SET cover_url = CONCAT('book-', id, '-00000000.jpg') WHERE id <= 100;
+SET SQL_SAFE_UPDATES = 1;

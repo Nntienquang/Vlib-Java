@@ -64,6 +64,16 @@ public final class CoverStorage {
         return Files.isRegularFile(p) ? p : null;
     }
 
+    /** Ảnh bìa mẫu đóng gói trong ứng dụng (classpath seed-covers/), null nếu không có. Không bao giờ bị xóa. */
+    public static byte[] seed(String name) {
+        if (name == null || !name.matches(NAME_PATTERN)) return null;
+        try (InputStream in = CoverStorage.class.getResourceAsStream("/seed-covers/" + name)) {
+            return in == null ? null : in.readAllBytes();
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     public static void delete(String name) {
         Path p = find(name);
         if (p == null) return;
@@ -75,6 +85,14 @@ public final class CoverStorage {
         byte[] head = new byte[8];
         int n;
         try (InputStream in = file.getInputStream()) { n = in.readNBytes(head, 0, 8); }
+        return extension(head, n);
+    }
+
+    static String extension(byte[] data) {
+        return extension(data, Math.min(8, data.length));
+    }
+
+    private static String extension(byte[] head, int n) {
         if (n >= 3 && (head[0] & 0xFF) == 0xFF && (head[1] & 0xFF) == 0xD8 && (head[2] & 0xFF) == 0xFF) return "jpg";
         if (n == 8 && (head[0] & 0xFF) == 0x89 && head[1] == 'P' && head[2] == 'N' && head[3] == 'G'
                 && head[4] == 0x0D && head[5] == 0x0A && head[6] == 0x1A && head[7] == 0x0A) return "png";

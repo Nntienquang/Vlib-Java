@@ -20,7 +20,17 @@ public class CoverController {
     public void cover(@PathVariable String name, HttpServletResponse response) throws IOException {
         Path file = CoverStorage.find(name);
         if (file == null) {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            // Ảnh bìa mẫu đi kèm mã nguồn (src/main/resources/seed-covers), dùng cho dữ liệu mẫu trong vlib.sql
+            byte[] seed = CoverStorage.seed(name);
+            if (seed == null) {
+                response.sendError(HttpServletResponse.SC_NOT_FOUND);
+                return;
+            }
+            response.setContentType(name.endsWith(".png") ? "image/png" : "image/jpeg");
+            response.setHeader("Cache-Control", "public, max-age=604800");
+            response.setHeader("X-Content-Type-Options", "nosniff");
+            response.setContentLength(seed.length);
+            response.getOutputStream().write(seed);
             return;
         }
         response.setContentType(name.endsWith(".png") ? "image/png" : "image/jpeg");

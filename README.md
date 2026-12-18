@@ -169,7 +169,7 @@ Trình duyệt ──► AuthFilter (Servlet Filter) ──► DispatcherServlet
 - **Không thêm thư viện mới**: Excel đọc/ghi bằng `java.util.zip` + XML, email gửi bằng Socket SMTP, PDF in bằng trình duyệt (Lưu dưới dạng PDF).
 - **CSDL tự nâng cấp** khi chạy (`dal/SchemaDAO`). Muốn dữ liệu demo mới nhất thì chạy lại `database/vlib.sql`.
 - **Gửi email thật bằng Gmail**: xem hướng dẫn trong `src/main/resources/mail.properties`. Mặc định chỉ ghi vào Nhật ký email.
-- **Kiểm thử**: `mvn test` hoặc Eclipse Run As > JUnit Test (55 test, gồm test DAO) và `tools/qa` (162 ca HTTP + 8 ca giao diện, xem `tools/qa/README.md`).
+- **Kiểm thử**: `mvn test` hoặc Eclipse Run As > JUnit Test (56 test, gồm test DAO) và `tools/qa` (164 ca HTTP + 8 ca giao diện, xem `tools/qa/README.md`).
 
 ## 7c. Sprint 4: tác giả, nhà xuất bản, đánh giá (đã xong, đã kiểm thử)
 
@@ -188,7 +188,7 @@ Trình duyệt ──► AuthFilter (Servlet Filter) ──► DispatcherServlet
 | Mục | Làm gì | Ở đâu |
 |---|---|---|
 | US-58 dữ liệu demo | 100 đầu sách, 30 độc giả, ~1.250 phiếu mượn trải đều 12 tháng, ~300 đánh giá | `database/vlib.sql` |
-| US-15 ảnh bìa | Tải JPG/PNG ≤ 2 MB ở form sách (kiểm tra theo nội dung file), lưu ngoài thư mục web; không có ảnh thì dùng bìa tạo bằng CSS | `CoverStorage`, `CoverController`, `/covers/{tên}` |
+| US-15 ảnh bìa | Tải JPG/PNG ≤ 2 MB ở form sách (kiểm tra theo nội dung file), lưu ngoài thư mục web; 100 sách mẫu có sẵn ảnh bìa đóng gói trong `src/main/resources/seed-covers`; không có ảnh thì dùng bìa tạo bằng CSS | `CoverStorage`, `CoverController`, `/covers/{tên}` |
 | US-48 trợ lý AI | Gemini gọi hàm Java (tra sách, sách đang mượn, quy định, gợi ý), chỉ trả lời chủ đề thư viện; không có khóa hoặc lỗi thì trả lời theo từ khóa | `service/ai/*`, `ChatApiController` |
 | US-50 AI khi nhập sách | Nút ✨ AI gợi ý tóm tắt và chủ đề, thủ thư sửa trước khi lưu | `AiApiController`, `books/form.jsp` |
 | US-57 GitHub | `.gitignore` chặn mật khẩu; GitHub Actions tự build và chạy test mỗi lần push | `.gitignore`, `.github/workflows/ci.yml` |

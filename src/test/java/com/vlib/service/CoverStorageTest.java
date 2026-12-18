@@ -53,4 +53,15 @@ class CoverStorageTest {
         assertNull(CoverStorage.find("book-1-ABCDEF12.png"), "Chữ hoa không đúng mẫu máy chủ đặt");
         assertTrue("book-12-a1b2c3d4.jpg".matches(CoverStorage.NAME_PATTERN));
     }
+
+    @Test
+    void anhMauDongGoiDuChoMotTramSach() {
+        for (int id = 1; id <= 100; id++) {
+            byte[] img = CoverStorage.seed("book-" + id + "-00000000.jpg");
+            assertNotNull(img, "Thiếu ảnh mẫu sách " + id);
+            assertEquals("jpg", CoverStorage.extension(img), "Ảnh mẫu sách " + id + " không phải JPEG");
+        }
+        assertNull(CoverStorage.seed("book-101-00000000.jpg"));
+        assertNull(CoverStorage.seed("../db.properties"), "Không đọc file khác trong classpath");
+    }
 }

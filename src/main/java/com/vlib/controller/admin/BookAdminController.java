@@ -55,6 +55,7 @@ public class BookAdminController {
         return "admin/books/list";
     }
 
+
     @GetMapping("/new")
     public String createForm(Model model) {
         Book b = new Book();          // hue = 220, v = 1, totalCopies = 1 (giá trị mặc định)

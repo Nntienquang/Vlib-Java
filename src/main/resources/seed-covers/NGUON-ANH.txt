@@ -1,0 +1,8 @@
+Ảnh bìa mẫu cho 100 đầu sách trong database/vlib.sql (book-{id}-00000000.jpg, 400x600 JPEG).
+
+- Ảnh bìa thật: lấy từ Open Library Covers (https://openlibrary.org/dev/docs/api/covers), dùng cho mục đích học tập.
+  Bản quyền ảnh bìa thuộc nhà xuất bản / tác giả. Nếu công khai mã nguồn, giữ repo ở chế độ Private hoặc thay bằng ảnh tự chụp.
+- Ảnh bìa thiết kế (nhóm tự tạo, không có bìa thật trên Open Library): sách 2, 5, 7, 9, 11, 14, 17, 19, 24, 39, 43, 69, 80, 81, 82, 83, 84, 88, 96.
+
+Sách thêm sau này: thủ thư tải ảnh lên ở trang Sửa sách; ảnh lưu ở VLIB_UPLOAD_DIR/covers, không nằm trong mã nguồn.
+Ảnh trong thư mục upload được ưu tiên; không có thì mới đọc ảnh mẫu trong thư mục này.
