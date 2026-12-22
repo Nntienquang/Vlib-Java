@@ -23,6 +23,7 @@ public class EmailLog {
             case "READY" -> "Sách đặt trước đã sẵn sàng";
             case "RESET" -> "Đặt lại mật khẩu";
             case "TEST" -> "Email thử";
+            case "PAYMENT" -> "Đã nhận phí chuyển khoản";
             default -> kind;
         };
     }

@@ -31,6 +31,14 @@ public class Book {
 
     public long getId() { return id; }
     public void setId(long id) { this.id = id; }
+    /** Mã vạch in trên bìa khi khác ISBN (nhiều sách Việt Nam in mã hàng hóa 893... thay vì 978...). */
+    private String barcode;
+    public String getBarcode() { return barcode; }
+    public void setBarcode(String barcode) { this.barcode = barcode == null || barcode.isBlank() ? null : barcode.replaceAll("[\\s-]", ""); }
+    /** Mã dùng để vẽ mã vạch hiển thị/in: mã vạch trên bìa nếu có (đó là mã in thật trên sách), không thì ISBN-13. */
+    public String getScanCode() {
+        return barcode != null ? barcode : com.vlib.service.LibraryService.isbnKey(isbn);
+    }
     public String getIsbn() { return isbn; }
     public void setIsbn(String isbn) { this.isbn = isbn; }
     public String getTitle() { return title; }

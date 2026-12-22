@@ -62,7 +62,10 @@
             </form>
           </c:otherwise>
         </c:choose>
-        <span class="small muted">ISBN <span class="mono">${book.isbn}</span></span>
+        <span class="small muted">ISBN <span class="mono">${book.isbn}</span><c:if test="${not empty book.barcode}"> · Mã vạch <span class="mono">${book.barcode}</span></c:if></span>
+        <c:if test="${not empty book.scanCode && not empty user && user.staff}">
+          <img class="cover-barcode" src="${ctx}/qr/ean/${book.scanCode}" alt="Mã vạch bìa ${book.scanCode}" title="Quét thử mã này ở quầy mượn trả">
+        </c:if>
       </div>
 
       <div class="panel" id="copies">

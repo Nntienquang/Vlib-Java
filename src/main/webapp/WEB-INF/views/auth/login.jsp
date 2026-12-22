@@ -56,12 +56,14 @@
         <button class="btn btn-primary btn-lg btn-block" type="submit">Đăng nhập</button>
       </form>
 
+      <c:if test="${demoAccounts}">
       <div class="divider">Tài khoản dùng thử khi demo</div>
       <div class="demo-roles">
         <button type="button" data-demo="admin|admin123">Quản trị<small>admin</small></button>
         <button type="button" data-demo="thuthu|123456">Thủ thư<small>thuthu</small></button>
         <button type="button" data-demo="docgia|123456">Độc giả<small>docgia</small></button>
       </div>
+      </c:if>
     </div>
   </main>
 </div>

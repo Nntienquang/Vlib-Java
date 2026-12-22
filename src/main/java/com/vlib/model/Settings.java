@@ -12,6 +12,19 @@ public class Settings {
     private int remindBeforeDays = 2;
     private String libraryName = "Thư viện VLib";
     private String email = "thuvien@vlib.edu.vn";
+    /** Tài khoản nhận phí chuyển khoản (VietQR). Trống = chưa bật thanh toán chuyển khoản. */
+    private String bankBin;
+    private String bankAccount;
+    private String bankHolder;
+
+    public boolean isBankReady() { return bankBin != null && !bankBin.isBlank() && bankAccount != null && !bankAccount.isBlank(); }
+    public String getBankName() { return com.vlib.service.payment.VietQr.bankName(bankBin); }
+    public String getBankBin() { return bankBin; }
+    public void setBankBin(String bankBin) { this.bankBin = bankBin; }
+    public String getBankAccount() { return bankAccount; }
+    public void setBankAccount(String bankAccount) { this.bankAccount = bankAccount; }
+    public String getBankHolder() { return bankHolder; }
+    public void setBankHolder(String bankHolder) { this.bankHolder = bankHolder; }
 
     public String getFineText() { return Fmt.money(finePerDay); }
 

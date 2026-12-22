@@ -53,6 +53,7 @@ CREATE TABLE books (
   price        INT          NOT NULL DEFAULT 0,    -- giá sách (đồng), tính tiền đền khi mất (Sprint 2)
   cover_url    VARCHAR(255) NULL,                 -- tên file ảnh bìa đã tải lên (US-15), NULL = bìa tạo bằng CSS
   language     VARCHAR(30)  NOT NULL DEFAULT 'Tiếng Việt',  -- ngôn ngữ (Sprint 5)
+  barcode      VARCHAR(20)  NULL UNIQUE,          -- mã vạch trên bìa khi khác ISBN, vd 893... (Sprint 7)
   created_date DATE         NOT NULL,
   FOREIGN KEY (category) REFERENCES categories(slug),
   FOREIGN KEY (publisher_id) REFERENCES publishers(id)
@@ -175,7 +176,10 @@ CREATE TABLE settings (
   reserve_hold_days  INT NOT NULL,
   remind_before_days INT NOT NULL,
   library_name       VARCHAR(100) NOT NULL,
-  email              VARCHAR(150) NOT NULL
+  email              VARCHAR(150) NOT NULL,
+  bank_bin           VARCHAR(6)   NULL,     -- Sprint 6: tài khoản nhận phí chuyển khoản (VietQR)
+  bank_account       VARCHAR(30)  NULL,
+  bank_holder        VARCHAR(100) NULL
 );
 
 -- 13. Phiếu thu phí trễ hạn / đền sách (Sprint 2)
@@ -187,8 +191,41 @@ CREATE TABLE fine_payments (
   paid_at      DATETIME NOT NULL,
   collected_by VARCHAR(150) NOT NULL,
   note         VARCHAR(255),
+  method       VARCHAR(10) NOT NULL DEFAULT 'CASH',   -- CASH | TRANSFER (Sprint 6)
   FOREIGN KEY (reader_id) REFERENCES readers(id) ON DELETE CASCADE,
   FOREIGN KEY (loan_id) REFERENCES loans(id) ON DELETE SET NULL
+);
+
+-- 13b. Yêu cầu nộp phí chuyển khoản VietQR (Sprint 6). code = nội dung chuyển khoản VLIB + 8 số
+CREATE TABLE payment_requests (
+  id              INT AUTO_INCREMENT PRIMARY KEY,
+  code            VARCHAR(20) NOT NULL UNIQUE,
+  reader_id       INT NOT NULL,
+  amount          INT NOT NULL,
+  loan_ids        VARCHAR(500) NOT NULL,          -- các phiếu mượn được thu, cách nhau dấu phẩy
+  status          VARCHAR(10) NOT NULL DEFAULT 'PENDING',   -- PENDING | PAID | CANCELLED
+  created_at      DATETIME NOT NULL,
+  created_by      VARCHAR(150) NOT NULL,
+  paid_at         DATETIME NULL,
+  paid_via        VARCHAR(10) NULL,               -- SEPAY (tự động) | MANUAL (thủ thư xác nhận)
+  confirmed_by    VARCHAR(150) NULL,
+  bank_ref        VARCHAR(100) NULL,
+  received_amount INT NOT NULL DEFAULT 0,
+  FOREIGN KEY (reader_id) REFERENCES readers(id) ON DELETE CASCADE
+);
+
+-- 13c. Giao dịch tiền vào do webhook SePay báo (Sprint 6), lưu cả giao dịch không khớp để đối soát
+CREATE TABLE bank_transactions (
+  id             INT AUTO_INCREMENT PRIMARY KEY,
+  sepay_id       BIGINT NOT NULL UNIQUE,          -- chống xử lý trùng khi SePay gửi lại
+  gateway        VARCHAR(50) NULL,
+  account_number VARCHAR(30) NULL,
+  amount         INT NOT NULL,
+  content        VARCHAR(255) NULL,
+  reference_code VARCHAR(100) NULL,
+  received_at    DATETIME NOT NULL,
+  matched_code   VARCHAR(20) NULL,
+  result         VARCHAR(255) NULL
 );
 
 -- 14. Nhật ký email (Sprint 3)
@@ -224,7 +261,8 @@ CREATE TABLE audit_logs (
 );
 
 -- =================== DỮ LIỆU MẪU ===================
-INSERT INTO settings VALUES (1, 14, 5, 2000, 1, 3, 2, 'Thư viện VLib', 'thuvien@vlib.edu.vn');
+INSERT INTO settings (id, loan_days, max_books, fine_per_day, renew_times, reserve_hold_days, remind_before_days, library_name, email)
+VALUES (1, 14, 5, 2000, 1, 3, 2, 'Thư viện VLib', 'thuvien@vlib.edu.vn');
 
 INSERT INTO categories (slug, name) VALUES
   ('cntt', 'Công nghệ thông tin'),
@@ -2659,4 +2697,10 @@ UPDATE reservations x JOIN users u ON u.reader_id = x.reader_id SET x.closed_by 
 -- Ảnh bìa mẫu cho 100 đầu sách: file nằm trong mã nguồn (src/main/resources/seed-covers/book-{id}-00000000.jpg),
 -- đóng gói cùng WAR. Đầu sách thêm sau này thì thủ thư tải ảnh lên ở trang sửa sách (lưu vào VLIB_UPLOAD_DIR/covers).
 UPDATE books SET cover_url = CONCAT('book-', id, '-00000000.jpg') WHERE id <= 100;
+
+-- Mã vạch trên bìa khác ISBN (dữ liệu thử cho mã hàng hóa 893... như nhiều sách Việt Nam).
+-- Ba giáo trình nội bộ này là sách mẫu tự đặt, mã vạch cũng là mã thử (đúng số kiểm tra EAN-13).
+UPDATE books SET barcode = '8930000000026' WHERE id = 2;
+UPDATE books SET barcode = '8930000000057' WHERE id = 5;
+UPDATE books SET barcode = '8930000000118' WHERE id = 11;
 SET SQL_SAFE_UPDATES = 1;

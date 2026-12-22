@@ -93,7 +93,7 @@ async def main():
             await mp.screenshot(path=f"shots/mobile{p_.replace('/', '_') or '_home'}.png", full_page=False)
         ma = await b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True); ap = await ma.new_page()
         await login(ap, "admin", "admin123")
-        for p_ in ["/admin", "/admin/loans", "/admin/readers/2", "/admin/authors", "/admin/publishers", "/admin/reviews", "/admin/reservations", "/admin/labels", "/admin/categories"]:
+        for p_ in ["/admin", "/admin/loans", "/admin/readers/2", "/admin/authors", "/admin/publishers", "/admin/reviews", "/admin/reservations", "/admin/labels", "/admin/categories", "/admin/payments?status=ALL", "/admin/settings"]:
             await ap.goto(BASE + p_); await ap.wait_for_load_state("networkidle")
             w = await ap.evaluate("document.documentElement.scrollWidth")
             if w > 392: over.append(f"{p_}={w}px")

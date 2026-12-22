@@ -8,7 +8,7 @@ if [ -z "$WAR" ] || [ ! -f "$WAR" ]; then
   exit 1
 fi
 if [ "$(id -u)" -ne 0 ]; then echo "Hãy chạy bằng sudo." >&2; exit 1; fi
-if ! unzip -l "$WAR" | grep -q 'WEB-INF/web.xml'; then
+if ! unzip -l "$WAR" WEB-INF/web.xml >/dev/null 2>&1; then
   echo "$WAR không phải file WAR của VLib (thiếu WEB-INF/web.xml)." >&2
   exit 1
 fi

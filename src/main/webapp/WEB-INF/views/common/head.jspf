@@ -18,6 +18,6 @@
     })();
   </script>
   <%-- Phông chữ và thư viện đều nằm trong resources/vendor: không cần Internet khi chạy demo --%>
-  <link rel="stylesheet" href="${ctx}/resources/vendor/fonts/be-vietnam-pro.css">
-  <link rel="stylesheet" href="${ctx}/resources/css/app.css">
+  <link rel="stylesheet" href="${ctx}/resources/vendor/fonts/be-vietnam-pro.css?v=${applicationScope.assetV}">
+  <link rel="stylesheet" href="${ctx}/resources/css/app.css?v=${applicationScope.assetV}">
 </head>

@@ -27,9 +27,9 @@
     };
   })();
 </script>
-<script src="${ctx}/resources/vendor/lucide.min.js"></script>
-<script src="${ctx}/resources/js/app.js"></script>
-<script src="${ctx}/resources/js/chat.js"></script>
+<script src="${ctx}/resources/vendor/lucide.min.js?v=${applicationScope.assetV}"></script>
+<script src="${ctx}/resources/js/app.js?v=${applicationScope.assetV}"></script>
+<script src="${ctx}/resources/js/chat.js?v=${applicationScope.assetV}"></script>
 <c:if test="${not empty toast}">
   <script>VLib.toast('<c:out value="${toast}"/>', '${empty toastType ? "success" : toastType}');</script>
 </c:if>

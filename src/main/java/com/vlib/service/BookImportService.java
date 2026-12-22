@@ -22,7 +22,7 @@ import com.vlib.model.Book;
 public class BookImportService {
 
     public static final List<String> HEADERS = List.of(
-            "ISBN", "Tên sách", "Tác giả", "Chủ đề", "Nhà xuất bản", "Năm xuất bản", "Số trang", "Số bản sao", "Vị trí kệ", "Giá (đồng)", "Tóm tắt");
+            "ISBN", "Tên sách", "Tác giả", "Chủ đề", "Nhà xuất bản", "Năm xuất bản", "Số trang", "Số bản sao", "Vị trí kệ", "Giá (đồng)", "Tóm tắt", "Mã vạch");
     public static final int MAX_ROWS = 2000;
 
     @Autowired
@@ -69,6 +69,7 @@ public class BookImportService {
             b.setTitle(title);
             b.setAuthor(get(r, col, "tacgia"));
             b.setIsbn(get(r, col, "isbn"));
+            b.setBarcode(get(r, col, "mavach"));   // cột tùy chọn: mã vạch trên bìa khi khác ISBN (893...)
             b.setPublisher(get(r, col, "nhaxuatban"));
             b.setShelf(get(r, col, "vitrike"));
             b.setDescription(get(r, col, "tomtat"));
@@ -88,6 +89,8 @@ public class BookImportService {
             e.authors("author", b.getAuthor());
             e.maxLength("publisher", b.getPublisher(), 150, "Nhà xuất bản");
             e.isbn("isbn", b.getIsbn());
+            if (b.getBarcode() != null && !b.getBarcode().matches("\\d{8}|\\d{12,14}")) e.add("barcode", "Mã vạch phải gồm 8, 12, 13 hoặc 14 chữ số.");
+            else if (b.getBarcode() != null && lib.barcodeExists(b.getBarcode(), null)) e.add("barcode", "Mã vạch " + b.getBarcode() + " đã gắn cho sách khác.");
             if (year != null) e.yearNotFuture("year", year);
             if (pages != null && pages < 0) e.add("pages", "Số trang không được âm.");
             if (price != null && price < 0) e.add("price", "Giá không được âm.");

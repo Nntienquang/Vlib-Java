@@ -126,7 +126,7 @@
   </main>
 </div>
 <%@ include file="/WEB-INF/views/common/scripts.jspf" %>
-<script src="${ctx}/resources/vendor/chart.umd.min.js"></script>
+<script src="${ctx}/resources/vendor/chart.umd.min.js?v=${applicationScope.assetV}"></script>
 <script>
   VLib.barChart('loanChart', ${monthlyLabelsJson}, ${monthlyValuesJson}, 'Lượt mượn');
 </script>

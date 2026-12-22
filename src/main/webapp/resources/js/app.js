@@ -276,3 +276,145 @@
     sync(input);
   });
 })();
+
+/* ---------- Camera quét mã dùng chung (quầy mượn trả, form thêm sách) ----------
+   VLib.scanCam({ el: 'reader', select: <select>, status: fn(text, kind), formats: [...], box: fn, onCode: fn, server: true, accept: fn(text) → false để bỏ qua mã không liên quan })
+   - server: true → gửi thêm khung hình lên máy chủ giải mã (ZXing Java), đọc mã vạch bìa sách trên webcam tốt hơn.
+   - Tự chọn camera thật (bỏ qua camera ảo OBS/Camo/Snap...), nhớ lựa chọn trong trình duyệt.
+   - Báo lỗi dễ hiểu: chưa cho phép, camera đang bị ứng dụng khác dùng, không có camera, hình đen. */
+(function () {
+  'use strict';
+  var VLib = window.VLib = window.VLib || {};
+  var VIRTUAL = /virtual|obs|snap|camo|droidcam|manycam|xsplit|nvidia broadcast/i;
+
+  function explain(err) {
+    var n = (err && (err.name || '')) + ' ' + String(err || '');
+    if (/NotAllowed|Permission/i.test(n)) return 'Bạn chưa cho phép dùng camera. Bấm biểu tượng camera / ổ khóa ở đầu thanh địa chỉ → Cho phép, rồi bật lại.';
+    if (/NotReadable|TrackStart|Could not start/i.test(n)) return 'Camera đang bị ứng dụng khác dùng (Zalo, Zoom, Teams, Meet, OBS...). Tắt ứng dụng đó rồi thử lại.';
+    if (/NotFound|DevicesNotFound|no camera/i.test(n)) return 'Không tìm thấy camera. Kiểm tra nắp che, phím tắt camera (Fn + phím hình camera) hoặc cắm webcam.';
+    if (/secure|https/i.test(n)) return 'Trình duyệt chỉ cho phép camera trên HTTPS hoặc localhost.';
+    return 'Không mở được camera: ' + String(err);
+  }
+
+  // Mã sách (ISBN/EAN 8-13 số) ưu tiên hơn QR quảng cáo in trên bìa (thường là link http)
+  function best(codes, accept) {
+    var t = codes.map(function (c) { return c.text; }).filter(function (x) { return !accept || accept(x); });
+    return t.filter(function (x) { return /^\d{8}$|^\d{12,13}$/.test(x); })[0]
+      || t.filter(function (x) { return !/^https?:/i.test(x); })[0] || null;
+  }
+
+  VLib.scanCam = function (o) {
+    var cam = null, timer = null, running = false, assist = null, busy = false, done = false;
+    var status = o.status || function () { };
+    function pick(list) {
+      var saved = null; try { saved = localStorage.getItem('vlib.cam'); } catch (e) { }
+      if (saved && list.some(function (c) { return c.id === saved; })) return saved;
+      var real = list.filter(function (c) { return !VIRTUAL.test(c.label || ''); });
+      var pool = real.length ? real : list;
+      var back = pool.filter(function (c) { return /back|rear|sau|environment/i.test(c.label || ''); });
+      return (back[0] || pool[0]).id;
+    }
+    function fill(list, id) {
+      if (!o.select) return;
+      o.select.innerHTML = '';
+      list.forEach(function (c, i) {
+        var op = document.createElement('option');
+        op.value = c.id; op.textContent = c.label || ('Camera ' + (i + 1));
+        if (c.id === id) op.selected = true;
+        o.select.appendChild(op);
+      });
+      o.select.hidden = list.length < 2;
+    }
+    // Sau khi bật, kiểm tra hình có đen thui không (nắp che, phím tắt camera, chọn nhầm camera ảo)
+    function watchDark() {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        var v = document.querySelector('#' + o.el + ' video');
+        if (!running || !v) return;
+        if (!v.videoWidth) { status('Camera không gửi hình. Thử chọn camera khác hoặc tắt ứng dụng đang dùng camera.', 'error'); return; }
+        try {
+          var c = document.createElement('canvas'); c.width = 32; c.height = 24;
+          var g = c.getContext('2d'); g.drawImage(v, 0, 0, 32, 24);
+          var d = g.getImageData(0, 0, 32, 24).data, sum = 0;
+          for (var i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+          if (sum / (d.length / 4) / 3 < 10) status('Hình đen: kiểm tra nắp che webcam, phím tắt camera (Fn + phím hình camera), hoặc chọn camera khác ở ô bên dưới.', 'error');
+        } catch (e) { }
+      }, 2500);
+    }
+    function start(id) {
+      cam = cam || new Html5Qrcode(o.el, { verbose: false, formatsToSupport: o.formats,
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+      status('Đang mở camera...', 'info');
+      done = false;
+      // Xin độ phân giải cao nhất webcam có (mặc định thư viện chỉ lấy ~640x480 nên vạch EAN bị nhòe)
+      var vc = { deviceId: { exact: id }, width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: 'continuous' }] };
+      return cam.start({ deviceId: { exact: id } }, { fps: 12, qrbox: o.box, videoConstraints: vc },
+        function (t) { if (!o.accept || o.accept(t)) emit(t, false); }, function () { })
+        .then(function () {
+          running = true;
+          if (o.server) startAssist();
+          try { localStorage.setItem('vlib.cam', id); } catch (e) { }
+          var label = o.select && o.select.selectedOptions[0] ? o.select.selectedOptions[0].textContent : '';
+          status('Đang quét' + (label ? ' bằng ' + label : '') + '. Đưa mã vào giữa khung.', 'ok');
+          watchDark();
+        });
+    }
+    /* Máy chủ hỗ trợ: cứ ~1,2 giây gửi 1 khung hình gốc (tối đa 1600px) lên /admin/scan/decode,
+       nơi ZXing bản Java phóng to, làm nét, quét từng vùng (giống xử lý bằng OpenCV). Đọc tốt mã vạch
+       bìa sách trên webcam laptop, thứ mà bộ quét JavaScript trong trình duyệt hay bỏ sót. */
+    var lastT = null, lastAt = 0;
+    // once: dừng sau mã đầu tiên (form thêm sách). Không once (quầy mượn/trả): quét liên tục,
+    // riêng kết quả từ máy chủ bỏ qua mã trùng trong 3 giây.
+    function emit(t, fromServer) {
+      if (done) return;
+      var now = Date.now();
+      if (fromServer && t === lastT && now - lastAt < 3000) return;
+      lastT = t; lastAt = now;
+      if (o.once) done = true;
+      o.onCode(t);
+    }
+    function startAssist() {
+      clearInterval(assist);
+      assist = setInterval(function () {
+        var v = document.querySelector('#' + o.el + ' video');
+        if (!running || done || busy || !v || !v.videoWidth || document.hidden) return;
+        var k = Math.min(1, 1600 / v.videoWidth), c = document.createElement('canvas');
+        c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        busy = true;
+        c.toBlob(function (blob) {
+          if (!blob) { busy = false; return; }
+          fetch((window.VLIB ? VLIB.ctx : '') + '/admin/scan/decode', { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob })
+            .then(function (r) { return r.ok ? r.json() : { codes: [] }; })
+            .then(function (j) {
+              var t = best(j.codes || [], o.accept);
+              if (t && running) emit(t, true);
+            })
+            .catch(function () { })
+            .then(function () { busy = false; });
+        }, 'image/jpeg', 0.92);
+      }, 1200);
+    }
+    var api = {
+      start: function () {
+        if (!window.Html5Qrcode) { status('Chưa tải được thư viện quét mã.', 'error'); return Promise.reject(new Error('lib')); }
+        status('Đang xin quyền camera... (bấm Cho phép nếu trình duyệt hỏi)', 'info');
+        return Html5Qrcode.getCameras().then(function (list) {
+          if (!list || !list.length) throw { name: 'NotFoundError' };
+          var id = pick(list); fill(list, id);
+          return start(id);
+        }).catch(function (err) { running = false; var m = explain(err); status(m, 'error'); throw new Error(m); });
+      },
+      stop: function () {
+        clearTimeout(timer); clearInterval(assist); running = false; busy = false;
+        return cam && cam.isScanning ? cam.stop().catch(function () { }) : Promise.resolve();
+      },
+      isOn: function () { return running; }
+    };
+    if (o.select) o.select.addEventListener('change', function () {
+      var id = o.select.value;
+      api.stop().then(function () { return start(id); }).catch(function (err) { status(explain(err), 'error'); });
+    });
+    return api;
+  };
+})();

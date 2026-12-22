@@ -145,9 +145,14 @@
           <div class="panel">
             <div class="panel-head"><h2 class="h3">Đã nộp phí</h2><c:if test="${paymentCount > 10}"><span class="small muted">10 / ${paymentCount} lần gần nhất</span></c:if></div>
             <div class="panel-body stack">
+              <c:if test="${reader.debt > 0 && settings.bankReady}">
+                <form action="${ctx}/admin/readers/${reader.id}/payments" method="post">
+                  <button class="btn btn-primary" type="submit" style="width:100%"><i data-lucide="qr-code"></i>Tạo mã QR chuyển khoản ${reader.debtText}</button>
+                </form>
+              </c:if>
               <c:if test="${empty payments}"><p class="muted small">Chưa có lần nộp nào.</p></c:if>
               <c:forEach items="${payments}" var="p">
-                <div class="row-between small"><span><span class="mono">${p.paidAtText}</span><br><span class="tiny muted"><c:out value="${p.note}"/>, thu bởi <c:out value="${p.collectedBy}"/></span></span><span class="strong">${p.amountText}</span></div>
+                <div class="row-between small"><span><span class="mono">${p.paidAtText}</span><br><span class="tiny muted"><span class="badge plain ${p.transfer ? 'badge-info' : ''}" style="font-size:.7rem">${p.methodLabel}</span> <c:out value="${p.note}"/>, thu bởi <c:out value="${p.collectedBy}"/></span></span><span class="strong">${p.amountText}</span></div>
               </c:forEach>
             </div>
           </div>

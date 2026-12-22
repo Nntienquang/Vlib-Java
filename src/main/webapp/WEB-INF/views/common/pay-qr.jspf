@@ -1,0 +1,63 @@
+<%-- Khối mã VietQR dùng chung cho trang độc giả và trang thủ thư.
+     Cần: pay (PaymentRequest), settings, qrUrl, statusUrl, autoConfirm --%>
+<div class="pay-qr" data-status-url="${ctx}${statusUrl}" data-status="${pay.displayStatus}">
+  <c:choose>
+    <c:when test="${pay.paid}">
+      <div class="pay-done"><i data-lucide="circle-check-big"></i>
+        <div><div class="h3">Đã nhận ${pay.receivedAmountText}</div>
+          <div class="small muted">${pay.paidAtText} · ${pay.paidViaLabel}<c:if test="${not empty pay.bankRef}"> · mã GD <span class="mono"><c:out value="${pay.bankRef}"/></span></c:if></div></div></div>
+    </c:when>
+    <c:when test="${pay.displayStatus == 'CANCELLED'}">
+      <div class="pay-done off"><i data-lucide="circle-x"></i><div><div class="h3">Yêu cầu đã hủy</div><div class="small muted">Tạo yêu cầu mới nếu vẫn cần nộp phí.</div></div></div>
+    </c:when>
+    <c:when test="${!settings.bankReady}">
+      <div class="pay-done off"><i data-lucide="landmark"></i><div><div class="h3">Thư viện đã tắt nhận chuyển khoản</div><div class="small muted">Vui lòng nộp phí tại quầy.</div></div></div>
+    </c:when>
+    <c:otherwise>
+      <div class="pay-grid">
+        <div class="pay-code">
+          <img src="${ctx}${qrUrl}" width="260" height="260" alt="Mã VietQR chuyển ${pay.amountText} với nội dung ${pay.code}">
+          <div class="tiny muted" style="text-align:center">Quét bằng app ngân hàng hoặc ví hỗ trợ VietQR</div>
+        </div>
+        <dl class="pay-info">
+          <dt>Số tiền</dt><dd class="strong mono" style="font-size:1.4rem">${pay.amountText}</dd>
+          <dt>Nội dung</dt><dd><span class="mono strong" id="payCode">${pay.code}</span> <button type="button" class="btn btn-sm" data-copy="${pay.code}"><i data-lucide="copy"></i>Chép</button></dd>
+          <dt>Ngân hàng</dt><dd><c:out value="${settings.bankName}"/></dd>
+          <dt>Số tài khoản</dt><dd><span class="mono"><c:out value="${settings.bankAccount}"/></span> <button type="button" class="btn btn-sm" data-copy="${settings.bankAccount}"><i data-lucide="copy"></i>Chép</button></dd>
+          <dt>Chủ tài khoản</dt><dd><c:out value="${settings.bankHolder}"/></dd>
+          <dt>Trạng thái</dt><dd><span class="badge ${pay.expired ? 'badge-warning' : 'badge-info'}" id="payStatus">${pay.statusLabel}</span></dd>
+        </dl>
+      </div>
+      <p class="small muted mt-16" style="margin-bottom:0">
+        <b>Giữ nguyên nội dung <span class="mono">${pay.code}</span></b> khi chuyển, hệ thống dựa vào mã này để ghi nhận.
+        <c:choose>
+          <c:when test="${autoConfirm}">Tiền về là trang này tự chuyển sang “Đã thanh toán”, thường trong vòng 1 phút.</c:when>
+          <c:otherwise>Thủ thư sẽ xác nhận khi thấy tiền về tài khoản thư viện.</c:otherwise>
+        </c:choose>
+        <c:if test="${pay.expired}"> Yêu cầu đã quá 24 giờ: nếu số phí đã thay đổi, hãy tạo yêu cầu mới.</c:if>
+      </p>
+    </c:otherwise>
+  </c:choose>
+</div>
+<script>
+  (function () {
+    document.querySelectorAll('[data-copy]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        navigator.clipboard && navigator.clipboard.writeText(b.dataset.copy);
+        if (window.VLib && VLib.toast) VLib.toast('Đã chép ' + b.dataset.copy, 'success');
+      });
+    });
+    var box = document.querySelector('.pay-qr');
+    if (!box || ['PENDING', 'EXPIRED'].indexOf(box.dataset.status) < 0) return;
+    var timer = setInterval(function () {
+      fetch(box.dataset.statusUrl, { headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (d && d.ok && d.status !== box.dataset.status && (d.status === 'PAID' || d.status === 'CANCELLED')) {
+            clearInterval(timer);
+            location.reload();
+          }
+        }).catch(function () { });
+    }, 4000);
+  })();
+</script>

@@ -1,6 +1,6 @@
 /* =========================================================
    VLib – Màn hình mượn / trả bằng QR
-   Luồng cho mượn: quét thẻ (DG...) -> quét sách (BK...) -> Xác nhận
+   Luồng cho mượn: quét thẻ (DG...) -> quét sách (nhãn BK... hoặc mã vạch ISBN trên bìa) -> Xác nhận
    Luồng nhận trả: quét sách -> hệ thống tìm phiếu đang mở, tính phí -> Xác nhận
    API (CirculationApiController):
      POST /api/circulation/scan     { code, mode, readerCode }
@@ -144,13 +144,15 @@
       VLib.toast('Cuốn ' + code + ' đã có trong phiếu.', 'warning');
       return;
     }
-    if (state.mode === 'borrow' && code.indexOf('BK') === 0) {
+    var isBook = code.indexOf('BK') === 0 || /^(97[89]\d{10}|\d{9}[\dX])$/.test(code.replace(/-/g, ''));  // nhãn BK hoặc mã vạch ISBN trên bìa
+    if (state.mode === 'borrow' && isBook) {
       if (!state.reader) { beep(false); flash(false); log(code + ': chưa quét thẻ độc giả', false); VLib.toast('Hãy quét thẻ độc giả trước khi quét sách.', 'error'); return; }
       if (state.items.length >= state.reader.remaining) { beep(false); flash(false); log(code + ': vượt số sách được mượn', false); VLib.toast(state.reader.name + ' chỉ được mượn thêm ' + state.reader.remaining + ' cuốn.', 'error'); return; }
     }
 
     state.busy = true;
-    VLib.api('/api/circulation/scan', { code: code, mode: state.mode, readerCode: state.reader ? state.reader.code : null })
+    VLib.api('/api/circulation/scan', { code: code, mode: state.mode, readerCode: state.reader ? state.reader.code : null,
+      picked: state.items.map(function (it) { return it.code; }).join(',') })
       .then(function (res) {
         if (!res.ok) { beep(false); flash(false); log(code + ': ' + res.message, false); VLib.toast(res.message, 'error'); return; }
         beep(true); flash(true);
@@ -159,6 +161,7 @@
           log(code + ': ' + res.reader.name, true);
         } else {
           var c = res.copy, it = { code: c.code, title: c.title, hue: c.hue, v: c.v, shelf: c.shelf };
+          if (state.items.some(function (x) { return x.code === c.code; })) { log(code + ': ' + c.code + ' đã có trong phiếu', false); return; }
           if (res.loan) { it.readerName = res.loan.readerName; it.overdueDays = res.loan.overdueDays; it.fine = res.loan.fine; }
           state.items.push(it);
           log(code + ': ' + c.title, true);
@@ -205,18 +208,25 @@
     $('camToggle').innerHTML = on ? '<i data-lucide="camera-off"></i>Tắt camera' : '<i data-lucide="camera"></i>Bật camera';
     VLib.icons();
   }
+  var F = window.Html5QrcodeSupportedFormats;
+  // QR (thẻ, nhãn), Code 128 (nhãn in từ VLib), EAN-13 (mã vạch ISBN / 893 in sẵn trên bìa sách)
+  var scan = VLib.scanCam({
+    server: true,
+    el: 'reader', select: $('camSelect'),
+    formats: F ? [F.QR_CODE, F.CODE_128, F.EAN_13, F.EAN_8, F.CODE_39, F.UPC_A] : undefined,
+    box: function (w, h) { var s = Math.floor(Math.min(w, h) * 0.6); return { width: Math.min(Math.floor(w * 0.85), Math.floor(s * 1.6)), height: s }; },
+    status: function (t, kind) {
+      $('camStatus').textContent = t;
+      $('camStatus').style.color = kind === 'error' ? '#ff8a8a' : '';
+      if (kind === 'error') VLib.toast(t, 'error');
+    },
+    onCode: function (text) { handleCode(text); }
+  });
   $('camToggle').addEventListener('click', function () {
-    if (!window.Html5Qrcode) { VLib.toast('Chưa tải được thư viện quét mã (resources/vendor/html5-qrcode.min.js).', 'error'); return; }
-    if (camOn) { cam.stop().then(function () { setCam(false, 'Đã tắt camera'); }); return; }
-    cam = cam || new Html5Qrcode('reader', { verbose: false });
+    if (camOn) { scan.stop().then(function () { setCam(false, 'Đã tắt camera'); }); return; }
     setCam(false, 'Đang mở camera...');
-    cam.start({ facingMode: 'environment' }, { fps: 12, qrbox: function (w, h) { var s = Math.floor(Math.min(w, h) * 0.56); return { width: s, height: s }; } },
-      function (text) { handleCode(text); }, function () { /* chưa đọc được khung hình, bỏ qua */ })
-      .then(function () { setCam(true, 'Đang quét'); })
-      .catch(function (err) {
-        setCam(false, 'Không mở được camera');
-        VLib.toast('Không mở được camera. Trình duyệt chỉ cho phép camera trên localhost hoặc HTTPS. Chi tiết: ' + err, 'error');
-      });
+    scan.start().then(function () { setCam(true, $('camStatus').textContent); })
+      .catch(function (err) { setCam(false, err.message); });
   });
 
   // Giữ con trỏ trong ô nhập để máy quét USB luôn gõ vào đúng chỗ

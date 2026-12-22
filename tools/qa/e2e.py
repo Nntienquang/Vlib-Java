@@ -1872,6 +1872,363 @@ def t():
     r = c.get("/books?avail=1&size=100"); check("Đã mượn hết" not in r.text, "Có sách hết")
     return "12/trang; lọc đúng"
 
+
+# ---------------- Mã vạch: nhãn Code 128 và ISBN (EAN-13) in sẵn trên bìa ----------------
+ISBN_T = "9786049999990"   # ISBN thử, không trùng sách mẫu
+
+def isbn_book():
+    """Tạo (một lần) đầu sách thử có ISBN_T và 2 bản sao BKT00001, BKT00002."""
+    if "isbn_bid" in S: return S["isbn_bid"]
+    if db.val(f"select count(*) from books where isbn='{ISBN_T}'") == "0":
+        db.q(f"insert into books (isbn, title, category, shelf, created_date) values ('{ISBN_T}', 'Sách thử mã vạch', 'cntt', 'Z9-01', CURDATE())")
+    bid = db.val(f"select id from books where isbn='{ISBN_T}'")
+    for cc in ("BKT00001", "BKT00002"):
+        if db.val(f"select count(*) from book_copies where code='{cc}'") == "0":
+            db.q(f"insert into book_copies (code, book_id, shelf, status) values ('{cc}', {bid}, 'Z9-01', 'GOOD')")
+    wait_reload()
+    S["isbn_bid"] = bid
+    return bid
+
+def scan2(c, code, mode="borrow", reader=None, picked=""):
+    c.get("/admin/circulation")
+    return c.api("/api/circulation/scan", {"code": code, "mode": mode, "readerCode": reader or "", "picked": picked}).json()
+
+@case("TC-BC-01", "Mã vạch", "Nhãn sách và thẻ độc giả có mã vạch Code 128", "Đăng nhập thủ thư", "Mở /qr/bar/BK000101, trang in nhãn, trang in thẻ", "",
+      "Ảnh PNG; nhãn và thẻ có cả QR và mã vạch; mã sai ký tự bị từ chối")
+def t():
+    r = Client().get("/qr/bar/BK000101")
+    check(r.status_code == 200 and r.content[:8] == b"\x89PNG\r\n\x1a\n", f"{r.status_code}")
+    check(Client().get("/qr/bar/BK%3Cscript%3E").status_code == 400, "Không chặn ký tự lạ")
+    c = librarian()
+    t1 = c.get("/admin/labels/print?q=BK000101").text
+    check("/qr/bar/BK000101" in t1 and "/qr/BK000101" in t1, "Nhãn thiếu mã vạch")
+    t2 = c.get("/admin/readers/1/card").text
+    check("/qr/bar/DG2026001" in t2, "Thẻ thiếu mã vạch")
+    return "PNG Code 128; nhãn + thẻ có mã vạch"
+
+@case("TC-BC-02", "Mã vạch", "Cho mượn bằng mã vạch ISBN trên bìa", "Đầu sách thử có 2 bản sao rảnh", "Quét thẻ DG2026029, quét ISBN 2 lần (lần 2 gửi kèm bản đã chọn), quét lần 3", "ISBN 978-604-9999-990",
+      "Lần 1, 2 chọn 2 bản khác nhau; lần 3 báo hết bản cho mượn; ISBN có gạch ngang vẫn nhận")
+def t():
+    isbn_book()
+    c = librarian()
+    a = scan2(c, "978-604-9999-990", reader="DG2026029")
+    check(a.get("ok") and a["copy"]["code"] in ("BKT00001", "BKT00002") and "Quét ISBN" in (a.get("message") or ""), str(a))
+    b = scan2(c, ISBN_T, reader="DG2026029", picked=a["copy"]["code"])
+    check(b.get("ok") and b["copy"]["code"] != a["copy"]["code"], str(b))
+    d = scan2(c, ISBN_T, reader="DG2026029", picked=a["copy"]["code"] + "," + b["copy"]["code"])
+    check(not d.get("ok") and "Không còn bản" in d.get("message", ""), str(d))
+    r = checkout(c, "DG2026029", [a["copy"]["code"], b["copy"]["code"]])
+    check(r.get("ok"), str(r))
+    return f"Chọn {a['copy']['code']}, {b['copy']['code']}; lần 3 báo hết"
+
+@case("TC-BC-03", "Mã vạch", "Nhận trả bằng ISBN: nhiều cuốn cùng tên thì yêu cầu quét nhãn", "DG2026029 đang mượn cả 2 bản", "Chế độ nhận trả: quét ISBN; trả 1 bản bằng nhãn BK; quét ISBN lại", "",
+      "Lần 1 báo có 2 cuốn đang mượn, cần quét nhãn BK; sau khi trả 1 bản, quét ISBN nhận đúng bản còn lại")
+def t():
+    c = librarian()
+    a = scan2(c, ISBN_T, mode="return")
+    check(not a.get("ok") and "Có 2 cuốn" in a.get("message", "") and "nhãn BK" in a.get("message", ""), str(a))
+    check(give_back(c, ["BKT00001"]).get("ok"), "Không trả được BKT00001")
+    wait_reload()
+    b = scan2(c, ISBN_T, mode="return")
+    check(b.get("ok") and b["copy"]["code"] == "BKT00002" and b.get("loan"), str(b))
+    check(give_back(c, ["BKT00002"]).get("ok"), "Không trả được BKT00002")
+    return "Mơ hồ thì hỏi nhãn; còn 1 cuốn thì nhận đúng"
+
+@case("TC-BC-04", "Mã vạch", "ISBN không có trong thư viện / ISBN-10", "", "Quét 9780000000002; quét ISBN-10 0132350882 của Clean Code", "",
+      "Mã lạ báo chưa có sách; ISBN-10 được đổi sang ISBN-13 và tìm ra Clean Code")
+def t():
+    c = librarian()
+    a = scan2(c, "9780000000002", reader="DG2026029")
+    check(not a.get("ok") and "Không có sách nào mang mã vạch" in a.get("message", ""), str(a))
+    b = scan2(c, "0132350882", mode="return")
+    msg = b.get("message", "")
+    check(b.get("ok") or "Clean Code" in msg, str(b))
+    return "Đúng: " + (msg[:60] or b.get("copy", {}).get("code", ""))
+
+def ensure_bar2():
+    """Sách 2 mang mã vạch bìa thử 8930000000026 (ca ảnh bìa lưu lại sách 2 bằng form không có ô mã vạch)."""
+    db.q("update books set barcode=NULL where barcode='8930000000026' and id<>2")
+    db.q("update books set barcode='8930000000026' where id=2")
+    wait_reload()
+
+@case("TC-BC-05", "Mã vạch", "In / xem mã vạch bìa để test khi không có sách thật", "Đăng nhập thủ thư", "Đầu sách → In mã vạch bìa; mở ảnh /qr/ean của ISBN và mã 893", "",
+      "Tờ in có mã vạch của sách mẫu (cả ISBN 978 và mã 893); ảnh PNG giải mã đúng định dạng; trang sách hiện mã vạch cho thủ thư")
+def t():
+    ensure_bar2()
+    c = librarian()
+    tx = c.get("/admin/books/barcodes").text
+    check("/qr/ean/9780132350884" in tx and "/qr/ean/8930000000026" in tx, "Tờ in thiếu mã")
+    check(tx.count('class="tag"') >= 100, f"Chỉ {tx.count('class=\"tag\"')} mã")
+    for code in ("9780132350884", "8930000000026", "0132350882"):
+        r = Client().get(f"/qr/ean/{code}")
+        check(r.status_code == 200 and r.content[:8] == b"\x89PNG\r\n\x1a\n", f"{code}: {r.status_code}")
+    check(Client().get("/qr/ean/abc<x>").status_code == 400, "Không chặn mã lạ")
+    check("/qr/ean/8930000000026" in c.get("/books/2").text, "Trang sách không hiện mã vạch cho thủ thư")
+    check("/qr/ean/" not in Client().get("/books/2").text, "Khách cũng thấy mã vạch quản lý")
+    return f"{tx.count('class=\"tag\"')} mã vạch bìa"
+
+@case("TC-BC-06", "Mã vạch", "Quét mã hàng hóa 893… (khác ISBN) ở quầy", "Sách 2 có mã vạch bìa 8930000000026", "Quét thẻ DG2026030, quét 8930000000026; nhận trả bằng cùng mã", "",
+      "Chọn đúng bản sao của sách 2, cho mượn được; nhận trả bằng mã 893 đúng cuốn")
+def t():
+    ensure_bar2()
+    c = librarian()
+    a = scan2(c, "8930000000026", reader="DG2026030")
+    check(a.get("ok") and db.val(f"select book_id from book_copies where code='{a['copy']['code']}'") == "2", str(a))
+    check(checkout(c, "DG2026030", [a["copy"]["code"]]).get("ok"), "Không cho mượn được")
+    wait_reload()
+    b = scan2(c, "8930000000026", mode="return")
+    if not b.get("ok"):   # sách 2 có thể đang được người khác mượn từ dữ liệu mẫu: trả bằng nhãn BK
+        check("nhãn BK" in b.get("message", ""), str(b))
+    check(give_back(c, [a["copy"]["code"]]).get("ok"), "Không trả được")
+    return f"Mượn/trả {a['copy']['code']} bằng mã 893"
+
+@case("TC-BC-07", "Mã vạch", "Nhập mã vạch bìa khi thêm sách: kiểm tra định dạng và trùng", "Đăng nhập thủ thư", "Thêm sách với mã vạch '12ab'; với mã của sách 2; với mã mới hợp lệ", "",
+      "Hai lần đầu báo lỗi đúng ô; lần ba lưu, mã vạch lưu đúng, quét được ngay")
+def t():
+    ensure_bar2()
+    c = librarian(); c.get("/admin/books/new")
+    base = {"author": "Tác giả QA", "category": "cntt", "year": "2020", "pages": "10", "copies": "1", "shelf": "Z9-02", "hue": "200", "v": "1"}
+    r = c.post("/admin/books", dict(base, title="QA mã vạch 1", barcode="12ab"))
+    check("8, 12, 13 hoặc 14 chữ số" in r.text, "Không báo sai định dạng")
+    r = c.post("/admin/books", dict(base, title="QA mã vạch 2", barcode="8930000000026"))
+    check("đã gắn cho sách khác" in r.text, "Không báo trùng")
+    r = c.post("/admin/books", dict(base, title="QA mã vạch 3", barcode="8930000000903"))
+    bid = db.val("select id from books where barcode='8930000000903'")
+    check(bid, f"Không lưu: {toast(r)}")
+    wait_reload()
+    a = scan2(c, "8930000000903", reader="DG2026030")
+    check(a.get("ok") and db.val(f"select book_id from book_copies where code='{a['copy']['code']}'") == bid, str(a))
+    return f"Sách #{bid} lưu mã 8930000000903, quét được"
+
+@case("TC-BC-08", "Mã vạch", "Một mã vạch khớp nhiều đầu sách: không đoán, yêu cầu quét nhãn", "Sách A có ISBN = mã vạch bìa của sách B (dữ liệu nhập lỗi)", "Quét mã đó ở quầy", "",
+      "Báo trùng cho 2 đầu sách, kèm tên sách, yêu cầu quét nhãn BK")
+def t():
+    db.q("update books set isbn='9786049999990' where barcode='8930000000903'")
+    db.q("update books set barcode='9786049999990' where id=2")   # sách 2 mang mã trùng ISBN của sách thử
+    wait_reload()
+    c = librarian()
+    a = scan2(c, "9786049999990", reader="DG2026030")
+    db.q("update books set barcode='8930000000026' where id=2")
+    db.q("update books set isbn=NULL where barcode='8930000000903'")
+    check(not a.get("ok") and "trùng cho" in a.get("message", "") and "nhãn BK" in a.get("message", ""), str(a))
+    return a["message"][:90]
+
+def lookup(c, **q):
+    import urllib.parse
+    return c.get("/admin/books/lookup?" + urllib.parse.urlencode(q)).json()
+
+@case("TC-LK-01", "Tra sách theo mã", "Quét mã sách đã có: báo trùng, không tạo đầu sách mới", "Clean Code đã có", "Tra ISBN 978-0-13-235088-4 và ISBN-10 0132350882", "",
+      "status=exists, đúng sách #1, gợi ý tăng số bản sao")
+def t():
+    c = librarian()
+    for code in ("978-0-13-235088-4", "0132350882"):
+        d = lookup(c, code=code)
+        check(d.get("status") == "exists" and d.get("bookId") == 1 and "tăng số bản sao" in d.get("message", ""), str(d))
+    return "Báo đã có Clean Code"
+
+@case("TC-LK-02", "Tra sách theo mã", "Mã hàng hóa 893 / mã sai: hướng dẫn rõ, không gọi ra ngoài", "", "Tra 8934974135319; tra 'abc'", "",
+      "893: notfound kèm hướng dẫn xem ISBN ở trang bản quyền hoặc tra theo tên; 'abc': invalid; khách không gọi được API")
+def t():
+    c = librarian()
+    d = lookup(c, code="8934974135319")
+    check(d.get("status") == "notfound" and "trang bản quyền" in d.get("message", ""), str(d))
+    check(lookup(c, code="abc").get("status") == "invalid", "Không báo mã sai")
+    check(Client().get("/admin/books/lookup?code=9786041076945").url.find("/login") > 0, "Khách gọi được")
+    return "Hướng dẫn đúng"
+
+@case("TC-LK-03", "Tra sách theo mã", "Quét ISBN sách thật chưa có: điền sẵn từ Open Library", "Máy chủ có Internet", "Tra ISBN 9786041076945 (Trên đường băng)", "",
+      "Tên, tác giả Tony Buổi Sáng, năm 2015, NXB Trẻ, tiếng Việt")
+def t():
+    d = lookup(librarian(), code="9786041076945")
+    if d.get("status") == "notfound" and "Không tìm thấy" in d.get("message", ""): raise Skip("Máy chủ không ra được Internet / Open Library")
+    check(d.get("status") == "found" and d.get("title") == "Trên đường băng" and "Tony Buổi Sáng" in d.get("author", "")
+          and d.get("year") == 2015 and d.get("language") == "Tiếng Việt", str(d))
+    return f"{d['title']} · {d['author']} · {d['year']} · {d.get('publisher')} ({d['source']})"
+
+@case("TC-LK-04", "Tra sách theo mã", "Tra theo tên khi sách chỉ có mã 893", "Máy chủ có Internet", "Tra tên 'Trên đường băng'", "",
+      "Gợi ý đầu tiên là bản ghi đầy đủ: Tony Buổi Sáng, 2015, ISBN 9786041076945")
+def t():
+    d = lookup(librarian(), title="Trên đường băng")
+    ol = [x for x in d.get("items", []) if x.get("source") != "Thư viện"]
+    if not ol: raise Skip("Máy chủ không ra được Internet / Open Library")
+    it = ol[0]
+    check(it.get("isbn") == "9786041076945" and "Tony" in it.get("author", ""), str(d["items"][:2]))
+    return f"{len(d['items'])} gợi ý, đầu tiên từ Open Library: {it['title']} · {it['author']}"
+
+# ---------------- Nộp phí chuyển khoản VietQR + webhook SePay (Sprint 6) ----------------
+import requests as _rq
+SEPAY_KEY = "test-sepay-key"   # chạy ứng dụng với VLIB_SEPAY_API_KEY=test-sepay-key
+
+def _owed_loans(rid):
+    return db.q(f"""select * from (select l.id, greatest(datediff(l.return_date, l.due_date), 0) * l.fine_per_day + l.lost_fee - coalesce(f.p, 0) owed
+        from loans l left join (select loan_id, sum(amount) p from fine_payments group by loan_id) f on f.loan_id = l.id
+        where l.reader_id = {rid} and l.return_date is not null) x where x.owed > 0""")
+
+def make_debt(rid, late_days=5, lost_fee=0):
+    """Xóa nợ cũ của độc giả rồi tạo 1 phiếu đã trả trễ (phí = late_days × 2.000 + lost_fee)."""
+    for l in _owed_loans(rid):
+        db.q(f"insert into fine_payments (reader_id, loan_id, amount, paid_at, collected_by, note) values ({rid}, {l['id']}, {l['owed']}, NOW(), 'qa', 'QA xóa nợ')")
+    cc = db.val("select code from book_copies order by code limit 1")
+    db.q(f"""insert into loans (reader_id, copy_code, borrow_date, due_date, return_date, fine_per_day, lost_fee)
+        values ({rid}, '{cc}', DATE_SUB(CURDATE(), INTERVAL 20 DAY), DATE_SUB(CURDATE(), INTERVAL {5 + late_days} DAY), DATE_SUB(CURDATE(), INTERVAL 5 DAY), 2000, {lost_fee})""")
+    wait_reload()
+    return late_days * 2000 + lost_fee
+
+def hook(body, key=SEPAY_KEY):
+    return _rq.post(BASE + "/api/payments/sepay", json=body, headers={"Authorization": "Apikey " + key})
+
+def sepay_body(sid, content, amount, kind="in"):
+    return {"id": sid, "gateway": "MBBank", "transactionDate": "2026-12-22 10:00:00", "accountNumber": "0123456789", "code": None,
+            "content": content, "transferType": kind, "transferAmount": amount, "accumulated": 0, "subAccount": None,
+            "referenceCode": f"FT{sid}", "description": ""}
+
+def reader_pay(code_login):
+    c = Client(); c.login(code_login, "123456"); return c
+
+@case("TC-PAY-01", "Thanh toán", "Cài đặt tài khoản nhận chuyển khoản", "Đăng nhập Quản trị", "Cài đặt → Nhận phí chuyển khoản: nhập sai rồi nhập đúng",
+      "Số TK '12-ab'; rồi MB Bank 0123 456 789, 'Thư viện Vinh'", "Sai: báo lỗi, không lưu; đúng: lưu, tên chủ TK in hoa không dấu; thủ thư không vào được trang cài đặt")
+def t():
+    c = admin(); c.get("/admin/settings")
+    r = c.post("/admin/settings/bank", {"bankBin": "970422", "bankAccount": "12-a!", "bankHolder": "X"})
+    check(toast(r)[1] == "error", str(toast(r)))
+    r = c.post("/admin/settings/bank", {"bankBin": "970422", "bankAccount": "0123 456 789", "bankHolder": "Thư viện Vinh"})
+    check("0123456789" in (toast(r)[0] or "") and "THU VIEN VINH" in (toast(r)[0] or ""), str(toast(r)))
+    row = db.one("select bank_bin, bank_account, bank_holder from settings where id=1")
+    check(row == {"bank_bin": "970422", "bank_account": "0123456789", "bank_holder": "THU VIEN VINH"}, str(row))
+    lb = librarian(); lb.get("/admin")
+    check(lb.post("/admin/settings/bank", {"bankBin": ""}).status_code == 403, "Thủ thư sửa được tài khoản nhận")
+    return "Lưu MB Bank 0123456789 / THU VIEN VINH"
+
+@case("TC-PAY-02", "Thanh toán", "Độc giả tạo mã VietQR nộp phí", "DG2026027 nợ 10.000 đ", "Sách của tôi → Nộp bằng chuyển khoản; bấm lại lần nữa", "",
+      "Trang có QR PNG, số tiền 10.000 đ, nội dung VLIB + 8 số; bấm lại dùng lại cùng mã")
+def t():
+    rid = int(db.val("select id from readers where code='DG2026027'"))
+    amt = make_debt(rid)
+    c = reader_pay("DG2026027")
+    check("Nộp qua QR" in c.get("/account").text, "Không có nút nộp chuyển khoản")
+    r = c.post("/account/payments")
+    m = re.search(r"/account/payments/(VLIB\d{8})$", r.url); check(m, r.url)
+    code = m.group(1); S["pay_code"] = code; S["pay_rid"] = rid
+    check(code in r.text and "10.000" in r.text and "THU VIEN VINH" in r.text, "Thiếu thông tin chuyển khoản")
+    q = c.get(f"/account/payments/{code}/qr")
+    check(q.status_code == 200 and q.content[:8] == b"\x89PNG\r\n\x1a\n", f"QR {q.status_code}")
+    check(c.post("/account/payments").url.endswith(code), "Bấm lại sinh mã mới")
+    row = db.one(f"select amount, status from payment_requests where code='{code}'")
+    check(row == {"amount": str(amt), "status": "PENDING"}, str(row))
+    return f"{code} {amt} đ, dùng lại mã khi bấm lại"
+
+@case("TC-PAY-03", "Thanh toán", "Không xem được mã thanh toán của người khác", "Có mã của DG2026027", "DG2026005 và khách mở trang / ảnh QR của mã đó", "",
+      "DG2026005 bị chuyển về Sách của tôi, ảnh QR 404; khách bị yêu cầu đăng nhập")
+def t():
+    code = S["pay_code"]
+    o = reader_pay("DG2026005")
+    check(o.get(f"/account/payments/{code}").url.endswith("/account"), "Người khác xem được")
+    check(o.get(f"/account/payments/{code}/qr").status_code == 404, "Người khác tải được QR")
+    check("/login" in Client().get(f"/account/payments/{code}").url, "Khách xem được")
+    return "Chặn đúng"
+
+@case("TC-PAY-04", "Thanh toán", "Webhook SePay từ chối sai khóa API", "Ứng dụng chạy với VLIB_SEPAY_API_KEY", "POST /api/payments/sepay với khóa sai / không có khóa", "",
+      "HTTP 401, yêu cầu vẫn chờ, không ghi giao dịch")
+def t():
+    r = hook(sepay_body(700001, S["pay_code"], 10000), key="sai-khoa")
+    if r.status_code == 503: raise Skip("Ứng dụng chưa đặt VLIB_SEPAY_API_KEY")
+    check(r.status_code == 401, str(r.status_code))
+    check(_rq.post(BASE + "/api/payments/sepay", json=sepay_body(700001, S["pay_code"], 10000)).status_code == 401, "Không khóa vẫn qua")
+    check(db.val(f"select status from payment_requests where code='{S['pay_code']}'") == "PENDING", "Đổi trạng thái")
+    check(db.val("select count(*) from bank_transactions where sepay_id=700001") == "0", "Ghi giao dịch")
+    return "401"
+
+@case("TC-PAY-05", "Thanh toán", "Tiền về: webhook tự ghi phí, gửi lại không ghi trùng", "Mã đang chờ 10.000 đ", "SePay gửi giao dịch 10.000 đ nội dung chứa mã (chữ thường); gửi lại lần 2", "",
+      "Yêu cầu PAID (SEPAY), 1 phiếu thu TRANSFER 10.000 đ, độc giả hết nợ, trang trạng thái báo PAID; lần 2 báo đã xử lý")
+def t():
+    code, rid = S["pay_code"], S["pay_rid"]
+    body = sepay_body(700002, f"NGUYEN VAN A chuyen tien {code.lower()} FT123", 10000)
+    r = hook(body)
+    if r.status_code == 503: raise Skip("Ứng dụng chưa đặt VLIB_SEPAY_API_KEY")
+    check(r.status_code == 200 and r.json().get("success") is True and "Đã ghi nhận 10.000" in r.json()["message"], r.text)
+    check(hook(body).json()["message"].endswith("đã xử lý trước đó."), "Xử lý trùng")
+    row = db.one(f"select status, paid_via, received_amount from payment_requests where code='{code}'")
+    check(row == {"status": "PAID", "paid_via": "SEPAY", "received_amount": "10000"}, str(row))
+    check(db.val(f"select count(*) from fine_payments where note like '%{code}%' and method='TRANSFER' and amount=10000") == "1", "Phiếu thu sai")
+    check(not _owed_loans(rid), "Còn nợ")
+    c = reader_pay("DG2026027")
+    check(c.get(f"/account/payments/{code}/status").json()["status"] == "PAID", "Trạng thái chưa đổi")
+    check("Đã nhận 10.000" in c.get(f"/account/payments/{code}").text, "Trang chưa báo đã nhận")
+    return f"{code} PAID tự động, không ghi trùng"
+
+@case("TC-PAY-06", "Thanh toán", "Chuyển thiếu / sai nội dung / tiền ra: không ghi phí", "DG2026028 nợ 6.000 đ, có mã đang chờ", "SePay gửi 5.000 đ đúng mã; 6.000 đ không có mã; tiền ra", "",
+      "Yêu cầu vẫn chờ, không có phiếu thu; 3 giao dịch lưu kèm kết quả để đối soát, hiện ở trang Thanh toán")
+def t():
+    rid = int(db.val("select id from readers where code='DG2026028'"))
+    make_debt(rid, late_days=3)
+    c = reader_pay("DG2026028"); code = c.post("/account/payments").url.rsplit("/", 1)[-1]
+    check(re.fullmatch(r"VLIB\d{8}", code), code)
+    r1 = hook(sepay_body(700003, f"{code} ck", 5000))
+    if r1.status_code == 503: raise Skip("Ứng dụng chưa đặt VLIB_SEPAY_API_KEY")
+    check("Chuyển thiếu" in r1.json()["message"], r1.text)
+    check("Không có mã VLIB" in hook(sepay_body(700004, "chuyen tien thu vien", 6000)).json()["message"], "Không báo thiếu mã")
+    check("tiền ra" in hook(sepay_body(700005, code, 6000, kind="out")).json()["message"], "Không bỏ qua tiền ra")
+    check(db.val(f"select status from payment_requests where code='{code}'") == "PENDING", "Đã đổi trạng thái")
+    check(db.val(f"select count(*) from fine_payments where note like '%{code}%'") == "0", "Ghi phí sai")
+    t = admin().get("/admin/payments").text
+    check("Chuyển thiếu" in t and "Không có mã VLIB" in t, "Trang Thanh toán không hiện giao dịch")
+    S["pay_code2"] = code; S["pay_rid2"] = rid
+    return f"{code} vẫn chờ; 3 giao dịch được lưu"
+
+@case("TC-PAY-07", "Thanh toán", "Thủ thư xác nhận tay; đã thu tiền mặt một phần thì chỉ ghi số còn nợ", "Mã của DG2026028 đang chờ 6.000 đ",
+      "Thu tiền mặt 2.000 đ tại phiếu; rồi thủ thư bấm 'Xác nhận đã nhận tiền'", "", "Ghi chuyển khoản 4.000 đ, báo dư 2.000 đ; yêu cầu PAID (MANUAL, thuthu)")
+def t():
+    code, rid = S["pay_code2"], S["pay_rid2"]
+    lid = _owed_loans(rid)[0]["id"]
+    c = librarian(); c.get("/admin/loans")
+    db.q(f"insert into fine_payments (reader_id, loan_id, amount, paid_at, collected_by, note) values ({rid}, {lid}, 2000, NOW(), 'thuthu', 'Phí trễ hạn')")
+    wait_reload()
+    c.get(f"/admin/payments/{code}")
+    r = c.post(f"/admin/payments/{code}/confirm")
+    tm = toast(r)[0] or ""
+    check("Đã ghi nhận 4.000" in tm and "Dư 2.000" in tm, tm)
+    row = db.one(f"select status, paid_via, confirmed_by from payment_requests where code='{code}'")
+    check(row == {"status": "PAID", "paid_via": "MANUAL", "confirmed_by": "thuthu"}, str(row))
+    check(not _owed_loans(rid), "Còn nợ")
+    check(toast(c.post(f"/admin/payments/{code}/confirm"))[1] == "error", "Xác nhận lần 2 được")
+    return tm
+
+@case("TC-PAY-08", "Thanh toán", "Thủ thư tạo QR tại quầy và hủy yêu cầu", "DG2026028 nợ 4.000 đ", "Chi tiết độc giả → Tạo mã QR chuyển khoản; Hủy yêu cầu", "",
+      "Tạo mã mới; sau khi hủy: trạng thái CANCELLED, ảnh QR 404, độc giả tạo được mã mới")
+def t():
+    rid = S["pay_rid2"]; make_debt(rid, late_days=2)
+    c = librarian(); c.get(f"/admin/readers/{rid}")
+    check("Tạo mã QR chuyển khoản" in c.last.text, "Không có nút tạo QR")
+    r = c.post(f"/admin/readers/{rid}/payments")
+    m = re.search(r"/admin/payments/(VLIB\d{8})$", r.url); check(m, r.url)
+    code = m.group(1)
+    check(c.get(f"/admin/payments/{code}/qr").status_code == 200, "Không có QR")
+    r = c.post(f"/admin/payments/{code}/cancel")
+    check("Đã hủy" in (toast(r)[0] or ""), str(toast(r)))
+    check(db.val(f"select status from payment_requests where code='{code}'") == "CANCELLED", "Chưa hủy")
+    check(c.get(f"/admin/payments/{code}/qr").status_code == 404, "QR vẫn tải được")
+    new = reader_pay("DG2026028").post("/account/payments").url.rsplit("/", 1)[-1]
+    check(new != code and re.fullmatch(r"VLIB\d{8}", new), new)
+    db.q(f"update payment_requests set status='CANCELLED' where code='{new}'")
+    for l in _owed_loans(rid):
+        db.q(f"insert into fine_payments (reader_id, loan_id, amount, paid_at, collected_by, note) values ({rid}, {l['id']}, {l['owed']}, NOW(), 'qa', 'QA xóa nợ')")
+    return f"Tạo {code}, hủy, độc giả tạo {new}"
+
+@case("TC-PAY-09", "Thanh toán", "Tắt nhận chuyển khoản", "Quản trị viên", "Chọn '(Không nhận chuyển khoản)' rồi lưu; độc giả còn nợ thử tạo mã", "",
+      "Độc giả không thấy nút, gửi yêu cầu bị báo lỗi; bật lại được")
+def t():
+    rid = int(db.val("select id from readers where code='DG2026027'")); make_debt(rid, late_days=1)
+    a = admin(); a.get("/admin/settings")
+    check("tắt nhận phí" in (toast(a.post("/admin/settings/bank", {"bankBin": ""}))[0] or ""), "Không tắt được")
+    wait_reload()
+    c = reader_pay("DG2026027")
+    check("Nộp qua QR" not in c.get("/account").text, "Vẫn hiện nút")
+    check(toast(c.post("/account/payments"))[1] == "error", "Vẫn tạo được mã")
+    a.post("/admin/settings/bank", {"bankBin": "970422", "bankAccount": "0123456789", "bankHolder": "THU VIEN VINH"})
+    for l in _owed_loans(rid):
+        db.q(f"insert into fine_payments (reader_id, loan_id, amount, paid_at, collected_by, note) values ({rid}, {l['id']}, {l['owed']}, NOW(), 'qa', 'QA xóa nợ')")
+    return "Tắt/bật đúng"
+
 @case("TC-UI-01", "Giao diện & lỗi", "Trang 404 thân thiện", "", "Mở /khong-co-trang-nay", "", "HTTP 404, trang 'Trang này không có trên kệ', không có stack trace")
 def t():
     r = Client().get("/khong-co-trang-nay"); check(r.status_code == 404 and "không có trên kệ" in r.text and "Exception" not in r.text, str(r.status_code))
@@ -1906,5 +2263,104 @@ def run():
     skipped = sum(1 for r in results if r["status"] == "Bỏ qua")
     print(f"\nTONG: {p}/{len(results) - skipped} dat" + (f", {skipped} bo qua" if skipped else ""))
 
+# ---------------- Giải mã ảnh camera trên máy chủ (mã vạch bìa sách qua webcam) ----------------
+def _webcam_like(c, code="9786041141193", bar_w=250):
+    """Giả lập khung hình webcam 1280x720: mã EAN ~250px (≈ tỉ lệ sách cách webcam 20 cm), hơi nhòe, nền xám có nhiễu."""
+    from PIL import Image, ImageFilter
+    import random
+    bar = Image.open(io.BytesIO(c.get(f"/qr/ean/{code}").content)).convert("L")
+    bar = bar.resize((bar_w, int(bar.height * bar_w / bar.width)), Image.BILINEAR)
+    frame = Image.new("L", (1280, 720), 120)
+    px = frame.load()
+    rnd = random.Random(7)
+    for _ in range(40000):
+        px[rnd.randrange(1280), rnd.randrange(720)] = rnd.randrange(80, 170)
+    frame.paste(bar, (560, 320))
+    frame = frame.filter(ImageFilter.GaussianBlur(1.1))
+    out = io.BytesIO(); frame.convert("RGB").save(out, "JPEG", quality=85)
+    return out.getvalue()
+
+def scan_decode(c, body):
+    return c.s.post(BASE + "/admin/scan/decode", data=body,
+                    headers={"Content-Type": "image/jpeg", "X-CSRF-Token": c.token or ""}, allow_redirects=False)
+
+@case("TC-SCAN-01", "Quét mã bằng camera", "Máy chủ đọc mã vạch nhỏ, nhòe trong khung hình webcam", "Đăng nhập thủ thư",
+      "Gửi ảnh 1280x720 có mã EAN-13 rộng ~250px, làm nhòe", "", "Trả về mã 9786041141193 (EAN_13)")
+def t():
+    c = librarian()
+    r = scan_decode(c, _webcam_like(c))
+    check(r.status_code == 200, r.status_code)
+    codes = [x["text"] for x in r.json()["codes"]]
+    check("9786041141193" in codes, codes)
+    return f"đọc được {codes}"
+
+@case("TC-SCAN-02", "Quét mã bằng camera", "Ảnh không có mã / ảnh rỗng", "Đăng nhập thủ thư",
+      "Gửi ảnh nền trơn, rồi gửi body rỗng", "", "Ảnh trơn → codes rỗng; body rỗng → 400")
+def t():
+    c = librarian()
+    from PIL import Image
+    b = io.BytesIO(); Image.new("RGB", (640, 480), (128, 128, 128)).save(b, "JPEG")
+    r = scan_decode(c, b.getvalue())
+    check(r.status_code == 200 and r.json()["codes"] == [], r.text[:200])
+    r2 = scan_decode(c, b"")
+    check(r2.status_code == 400, r2.status_code)
+    return "ảnh trơn: [], rỗng: 400"
+
+@case("TC-SCAN-03", "Quét mã bằng camera", "Chặn người ngoài dùng bộ giải mã", "Chưa đăng nhập / độc giả",
+      "Gửi ảnh khi chưa đăng nhập và khi đăng nhập bằng độc giả", "", "Không được trả kết quả giải mã")
+def t():
+    lib = librarian(); img = _webcam_like(lib)
+    anon = Client(); anon.get("/login")
+    r = scan_decode(anon, img)
+    check(r.status_code in (302, 401, 403), r.status_code)
+    rd = Client(); rd.login("DG2026027", "123456")
+    r2 = scan_decode(rd, img)
+    check(r2.status_code in (302, 401, 403), r2.status_code)
+    return f"khách: {r.status_code}, độc giả: {r2.status_code}"
+
+
+# ---------------- Sách tái bản: ISBN mới chưa có trên mạng ----------------
+REPRINT = "9786041141193"   # Trên đường băng, bản tái bản NXB Trẻ (không có trên Open Library)
+
+def _drop_reprint():
+    for b in db.q(f"select id from books where isbn='{REPRINT}'"):
+        db.q(f"delete from book_copies where book_id={b['id']}"); db.q(f"delete from book_authors where book_id={b['id']}")
+        db.q(f"delete from books where id={b['id']}")
+    wait_reload()
+
+@case("TC-LK-05", "Tra sách theo mã", "ISBN tái bản chưa có trên mạng: vẫn đoán NXB từ tiền tố", "Sách tái bản 978-604-1-14119-3",
+      "Tra ISBN 9786041141193", "", "status=notfound, publisher = NXB Trẻ, giữ ISBN, hướng dẫn gõ tên")
+def t():
+    _drop_reprint()
+    d = lookup(librarian(), code=REPRINT)
+    check(d["status"] == "notfound" and d.get("publisher") == "NXB Trẻ" and d.get("isbn") == REPRINT, d)
+    return d["message"][:90]
+
+@case("TC-LK-06", "Tra sách theo mã", "Gõ tên không dấu: gợi ý ấn bản đã có trong thư viện lên đầu", "Thư viện có 'Trên đường băng' (#69)",
+      "Tra tên 'tren duong bang'", "", "Gợi ý đầu là sách #69 của thư viện, kèm chủ đề, kệ, giá; không trả ISBN cũ vào ô isbn")
+def t():
+    d = lookup(librarian(), title="tren duong bang")
+    it = d["items"][0]
+    check(it["source"] == "Thư viện" and it["title"] == "Trên đường băng" and it.get("category") and it.get("shelf"), it)
+    check("isbn" not in it and it.get("editionIsbn"), it)
+    return f"#{it['bookId']} · {it['category']} · kệ {it['shelf']} · ấn bản {it.get('editionYear')}"
+
+@case("TC-LK-07", "Tra sách theo mã", "Thêm bản tái bản xong, quét lại ISBN là nhận ra ngay", "Sau TC-LK-06",
+      "Lưu đầu sách mới với ISBN 9786041141193, tra lại mã", "", "Lần sau: status=exists đúng sách vừa thêm")
+def t():
+    _drop_reprint()
+    c = librarian(); c.get("/admin/books/new")
+    c.post("/admin/books", {"title": "Trên đường băng", "author": "Tony Buổi Sáng", "category": "ky-nang", "isbn": REPRINT, "year": "2019",
+                            "pages": "300", "copies": "1", "shelf": "D3-03", "publisher": "NXB Trẻ", "hue": "200", "v": "1"})
+    row = db.one(f"select id from books where isbn='{REPRINT}'")
+    check(row is not None, toast(c.last))
+    wait_reload()
+    d = lookup(c, code=REPRINT)
+    check(d["status"] == "exists" and int(d["bookId"]) == int(row["id"]), d)
+    _drop_reprint()
+    return f"đã lưu #{row['id']}, tra lại → exists"
+
+
 if __name__ == "__main__":
     run()
+

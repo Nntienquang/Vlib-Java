@@ -169,7 +169,7 @@ Trình duyệt ──► AuthFilter (Servlet Filter) ──► DispatcherServlet
 - **Không thêm thư viện mới**: Excel đọc/ghi bằng `java.util.zip` + XML, email gửi bằng Socket SMTP, PDF in bằng trình duyệt (Lưu dưới dạng PDF).
 - **CSDL tự nâng cấp** khi chạy (`dal/SchemaDAO`). Muốn dữ liệu demo mới nhất thì chạy lại `database/vlib.sql`.
 - **Gửi email thật bằng Gmail**: xem hướng dẫn trong `src/main/resources/mail.properties`. Mặc định chỉ ghi vào Nhật ký email.
-- **Kiểm thử**: `mvn test` hoặc Eclipse Run As > JUnit Test (56 test, gồm test DAO) và `tools/qa` (164 ca HTTP + 8 ca giao diện, xem `tools/qa/README.md`).
+- **Kiểm thử**: `mvn test` hoặc Eclipse Run As > JUnit Test (64 test, gồm test DAO) và `tools/qa` (188 ca HTTP + 6 ca giao diện, xem `tools/qa/README.md`).
 
 ## 7c. Sprint 4: tác giả, nhà xuất bản, đánh giá (đã xong, đã kiểm thử)
 
@@ -217,6 +217,34 @@ Trình duyệt ──► AuthFilter (Servlet Filter) ──► DispatcherServlet
 Phân trang: mọi danh sách đều chia trang và giữ bộ lọc khi chuyển trang (đầu sách, bản sao, chủ đề, tác giả, NXB, đánh giá, độc giả, phiếu mượn, đặt trước, người dùng, email, nhật ký thao tác, tra cứu, lịch sử mượn trong hồ sơ độc giả và trang Sách của tôi, đánh giá ở trang sách). Mở trang vượt quá trang cuối thì tự về trang cuối (`config/PagingInterceptor`). Độc giả tự sửa số điện thoại, địa chỉ, giới tính, ngày sinh ở `/account/profile`.
 
 CSDL cũ tự thêm các cột này khi chạy ứng dụng (`SchemaDAO.upgradeSprint5`); script chạy tay: `database/migrations/S5_profile_fields.sql`. Muốn có dữ liệu mẫu cho các cột mới thì chạy lại `database/vlib.sql`.
+
+## 7f. Nộp phí chuyển khoản VietQR, tự xác nhận qua SePay
+
+- **Bật**: Quản trị → Cài đặt → *Nhận phí chuyển khoản*: chọn ngân hàng, nhập số tài khoản, tên chủ tài khoản.
+- **Độc giả**: trang *Sách của tôi* có nút **Nộp qua QR** khi còn nợ phí (phiếu đã trả). Trang `/account/payments/VLIBxxxxxxxx` hiện mã VietQR có sẵn số tiền và nội dung, tự chuyển sang “Đã thanh toán” khi tiền về.
+- **Thủ thư**: chi tiết độc giả → *Tạo mã QR chuyển khoản* (cho độc giả quét tại quầy); menu **Thanh toán** (`/admin/payments`) xem yêu cầu, xác nhận tay, hủy, và đối soát giao dịch SePay báo về (kể cả giao dịch chuyển thiếu, sai nội dung).
+- **Tự động**: SePay gọi `POST /api/payments/sepay` (header `Authorization: Apikey <VLIB_SEPAY_API_KEY>`). Hệ thống tìm mã `VLIB` + 8 số trong nội dung, đủ tiền thì ghi phiếu thu `TRANSFER` cho từng phiếu mượn theo số **còn nợ lúc đó** (đã nộp tiền mặt một phần thì báo phần dư để hoàn). Gửi lại cùng giao dịch không bị ghi trùng (`bank_transactions.sepay_id` duy nhất).
+- **Mã QR** tạo ngay trong ứng dụng theo chuẩn EMVCo/NAPAS (`service/payment/VietQr`), không gọi dịch vụ ngoài.
+- Bảng mới: `payment_requests`, `bank_transactions`; cột mới `settings.bank_*`, `fine_payments.method`. CSDL cũ tự nâng cấp (`SchemaDAO.upgradeSprint6`), script tay: `database/migrations/S6_payments.sql`.
+
+## 7g. Mã vạch: nhãn Code 128 và ISBN trên bìa sách
+
+- **Nhãn bản sao** (`/admin/labels` → In) và **thẻ độc giả** in kèm cả mã QR lẫn mã vạch **Code 128** (`/qr/bar/{mã}`): camera điện thoại / máy quét 2D đọc QR, máy quét laser USB giá rẻ đọc mã vạch.
+- **Quầy mượn trả** nhận thêm **mã vạch ISBN (EAN-13) in sẵn trên bìa**, kể cả ISBN-10 hay có gạch ngang:
+  - Cho mượn: hệ thống tự chọn một bản sao cho mượn được của đầu sách đó (ưu tiên bản đang giữ cho chính độc giả); quét lần nữa chọn bản tiếp theo.
+  - Nhận trả: nếu chỉ một cuốn cùng ISBN đang được mượn thì nhận luôn; nhiều cuốn thì yêu cầu quét nhãn BK để biết đúng cuốn.
+- **Thêm sách**: đặt con trỏ vào ô ISBN rồi quét mã vạch trên bìa sau; Enter của máy quét không gửi form.
+- Camera ở quầy (cần HTTPS) đọc QR, Code 128, EAN-13/8, Code 39, UPC-A.
+- **Mã vạch bìa khác ISBN** (cột `books.barcode`): nhiều sách Việt Nam in mã hàng hóa `893…` thay cho ISBN. Nhập vào ô *Mã vạch trên bìa* (máy quét gõ vào ô ISBN sẽ tự chuyển sang), hoặc cột *Mã vạch* khi nhập Excel. Mã trùng với sách khác bị chặn khi lưu; nếu dữ liệu vẫn trùng, quầy không đoán mà yêu cầu quét nhãn BK.
+- **Test không cần sách thật**: *Đầu sách → In mã vạch bìa* (`/admin/books/barcodes`) vẽ lại mã vạch EAN-13 của mọi sách (`/qr/ean/{mã}`), quét thẳng trên màn hình hoặc in ra; trang sách cũng hiện mã vạch cho thủ thư. Dữ liệu mẫu có 3 sách mang mã thử `893…` (sách 2, 5, 11) cạnh 100 ISBN 978….
+
+## 7h. Thêm sách bằng mã: tự điền thông tin, quét bằng camera
+
+- **Form thêm sách**: nút camera cạnh ô ISBN mở webcam/điện thoại quét mã vạch bìa (chọn được camera, báo rõ khi chưa cho phép, camera bận hay hình đen).
+- **Tự điền**: có ISBN là gọi `GET /admin/books/lookup?code=…` (`service/BookLookupService`): sách đã có trong thư viện thì báo để tăng số bản; chưa có thì tra **Open Library** (rồi Google Books dự phòng) và điền tên, tác giả, năm, NXB, số trang, ngôn ngữ vào các ô còn trống. Mã 893 không tra được: bấm *Tra theo tên sách* (`?title=…`) để chọn trong danh sách gợi ý. Chủ đề, kệ, số bản thủ thư tự chọn.
+- **Sách tái bản / sách mới chưa có trên mạng** (không nguồn miễn phí nào có đủ ISBN Việt Nam): vẫn giữ ISBN vừa quét, đoán NXB từ tiền tố (978-604-0 Giáo dục VN, 978-604-1 Trẻ, 978-604-2 Kim Đồng) và đưa con trỏ vào ô Tên sách. Gõ tên (có dấu hay không dấu đều được) là tự gợi ý: **ấn bản đã có trong thư viện lên đầu** (chép cả chủ đề, kệ, giá), sau đó tới Open Library. Lưu xong, lần sau quét ISBN đó là nhận ra ngay, kể cả ở quầy mượn/trả.
+- **Giải mã trên máy chủ** (`POST /admin/scan/decode`, `service/BarcodeDecoder`): bộ quét JavaScript trong trình duyệt hay bỏ sót mã vạch nhỏ trên webcam laptop, nên cứ ~1,2 giây trình duyệt gửi thêm 1 khung hình gốc (xin độ phân giải tới 1920×1080) lên máy chủ. ZXing bản Java tăng tương phản, unsharp mask (giống `cv2.addWeighted` + `GaussianBlur`), phóng to vùng khung ngắm và quét từng ô chồng nhau, trả về mọi mã đọc được; trình duyệt ưu tiên ISBN/mã 893, bỏ QR quảng cáo trên bìa. Chỉ nhân viên gọi được, tối đa 2 ảnh xử lý cùng lúc, ảnh không được lưu. Dùng cho cả form thêm sách và quầy mượn/trả.
+- Cấu hình: `VLIB_BOOK_LOOKUP=false` để tắt; `VLIB_GOOGLE_BOOKS_KEY` (tùy chọn) để Google Books không bị giới hạn lượt gọi chung.
 
 ## 8. Bản xem trước không cần Tomcat
 

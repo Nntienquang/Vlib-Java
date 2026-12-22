@@ -144,6 +144,9 @@ public class LibraryService {
         to.setRemindBeforeDays(from.getRemindBeforeDays());
         to.setLibraryName(from.getLibraryName());
         to.setEmail(from.getEmail());
+        to.setBankBin(from.getBankBin());
+        to.setBankAccount(from.getBankAccount());
+        to.setBankHolder(from.getBankHolder());
     }
 
     /** Tính lại tình trạng bản sao, số lượng còn, thống kê độc giả sau mỗi thay đổi. */
@@ -490,6 +493,47 @@ public class LibraryService {
         return copies.stream().filter(c -> c.getCode().equalsIgnoreCase(code)).findFirst().orElse(null);
     }
 
+    /**
+     * Chuẩn hóa ISBN để so khớp mã vạch in trên sách: bỏ dấu gạch, khoảng trắng; ISBN-10 đổi sang ISBN-13 (978...).
+     * Mã vạch EAN-13 trên bìa sách chính là ISBN-13. Trả về null nếu không giống ISBN.
+     */
+    public static String isbnKey(String raw) {
+        if (raw == null) return null;
+        String s = raw.replaceAll("[\\s-]", "").toUpperCase();
+        if (s.matches("97[89]\\d{10}")) return s;
+        if (s.matches("\\d{9}[\\dX]")) {
+            String core = "978" + s.substring(0, 9);
+            int sum = 0;
+            for (int i = 0; i < 12; i++) sum += (core.charAt(i) - '0') * (i % 2 == 0 ? 1 : 3);
+            return core + ((10 - sum % 10) % 10);
+        }
+        return null;
+    }
+
+    /** Mã có phải mã vạch in trên bìa sách không: ISBN (978/979, ISBN-10) hoặc EAN-8/UPC-A/EAN-13 khác (893...). */
+    public static boolean looksLikeBookBarcode(String raw) {
+        if (raw == null) return false;
+        String s = raw.replaceAll("[\\s-]", "").toUpperCase();
+        return isbnKey(s) != null || s.matches("\\d{8}|\\d{12,14}");
+    }
+
+    /**
+     * Các bản sao khớp mã vạch quét được: so với ISBN (đã chuẩn hóa) và với mã vạch trên bìa.
+     * Có thể thuộc nhiều đầu sách nếu dữ liệu nhập trùng mã; nơi gọi phải xử lý trường hợp đó.
+     */
+    public List<BookCopy> copiesByBarcode(String raw) {
+        if (!looksLikeBookBarcode(raw)) return List.of();
+        String digits = raw.replaceAll("[\\s-]", "").toUpperCase();
+        String key = isbnKey(digits);
+        return copies.stream().filter(c -> {
+            Book b = c.getBook();
+            return (key != null && key.equals(isbnKey(b.getIsbn()))) || digits.equals(b.getBarcode());
+        }).toList();
+    }
+
+    /** Giữ tên cũ cho chỗ gọi theo ISBN. */
+    public List<BookCopy> copiesByIsbn(String raw) { return copiesByBarcode(raw); }
+
     public List<BookCopy> filterCopies(Long bookId, String status) {
         return filterCopies(bookId, status, "");
     }
@@ -809,6 +853,10 @@ public class LibraryService {
 
     public PageResult<Loan> pageLoans(String status, String q, LocalDate from, LocalDate to, int page, int size) {
         try (LoanDAO dao = new LoanDAO()) { return dao.search(status, q, from, to, page, size); }
+    }
+
+    public boolean barcodeExists(String code, Long excludeBookId) {
+        try (BookDAO dao = new BookDAO()) { return dao.barcodeExists(code, excludeBookId); }
     }
 
     public boolean isbnExists(String isbn, Long excludeBookId) {

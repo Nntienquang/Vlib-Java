@@ -13,7 +13,7 @@
       <div class="content-head">
         <div>
           <h1 class="h1">Mượn / trả bằng QR</h1>
-          <p class="muted">Quét thẻ độc giả trước, sau đó quét từng cuốn sách. Máy quét USB cũng dùng được.</p>
+          <p class="muted">Quét thẻ độc giả trước, sau đó quét từng cuốn: nhãn VLib (QR hoặc mã vạch BK…) hoặc mã vạch ISBN in sẵn trên bìa. Máy quét USB cũng dùng được.</p>
         </div>
         <div class="tabs" role="tablist" id="modeTabs">
           <button class="active" type="button" data-mode="borrow" role="tab" aria-selected="true">Cho mượn</button>
@@ -33,6 +33,7 @@
             </div>
             <div class="scanner-cta">
               <span class="status" id="camStatus">Chưa bật camera</span>
+              <select class="select" id="camSelect" hidden aria-label="Chọn camera" style="max-width:220px"></select>
               <button class="btn btn-primary" type="button" id="camToggle"><i data-lucide="camera"></i>Bật camera</button>
             </div>
           </div>
@@ -86,8 +87,8 @@
 </div>
 
 <%@ include file="/WEB-INF/views/common/scripts.jspf" %>
-<script src="${ctx}/resources/vendor/html5-qrcode.min.js"></script>
+<script src="${ctx}/resources/vendor/html5-qrcode.min.js?v=${applicationScope.assetV}"></script>
 <script>window.CIRC = { loanDays: ${settings.loanDays}, maxBooks: ${settings.maxBooks}, finePerDay: ${settings.finePerDay}, dueDate: '${dueDatePreview}' };</script>
-<script src="${ctx}/resources/js/circulation.js"></script>
+<script src="${ctx}/resources/js/circulation.js?v=${applicationScope.assetV}"></script>
 </body>
 </html>

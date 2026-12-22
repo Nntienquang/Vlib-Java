@@ -52,6 +52,32 @@
 
         <div class="row" style="justify-content:flex-end"><button class="btn btn-primary btn-lg" type="submit">Lưu cài đặt</button></div>
       </form>
+
+      <form class="panel mt-24" id="bank" action="${ctx}/admin/settings/bank" method="post">
+        <div class="panel-head"><h2 class="h3">Nhận phí chuyển khoản (VietQR)</h2>
+          <span class="badge ${settings.bankReady ? 'badge-success' : 'badge-warning'} plain">${settings.bankReady ? 'Đang bật' : 'Chưa bật'}</span></div>
+        <div class="panel-body form-grid">
+          <div class="field"><label class="label" for="bankBin">Ngân hàng</label>
+            <select class="select" id="bankBin" name="bankBin">
+              <option value="">(Không nhận chuyển khoản)</option>
+              <c:forEach items="${banks}" var="b"><option value="${b.key}" ${settings.bankBin == b.key ? 'selected' : ''}><c:out value="${b.value}"/></option></c:forEach>
+            </select></div>
+          <div class="field"><label class="label" for="bankAccount">Số tài khoản</label>
+            <input class="input mono" id="bankAccount" name="bankAccount" inputmode="numeric" maxlength="19" value="<c:out value='${settings.bankAccount}'/>"></div>
+          <div class="field span-2"><label class="label" for="bankHolder">Tên chủ tài khoản (không dấu, đúng như trong app ngân hàng)</label>
+            <input class="input" id="bankHolder" name="bankHolder" maxlength="100" style="text-transform:uppercase" value="<c:out value='${settings.bankHolder}'/>"></div>
+          <div class="span-2 small muted" style="margin:0">
+            <p style="margin:0 0 6px">Độc giả còn nợ phí sẽ thấy mã QR có sẵn số tiền và nội dung <span class="mono">VLIBxxxxxxxx</span>. Quét bằng app ngân hàng bất kỳ là chuyển được.</p>
+            <p style="margin:0">Tự động xác nhận:
+              <c:choose>
+                <c:when test="${autoConfirm}"><span class="badge badge-success plain">Đã nối SePay</span> tiền về là hệ thống tự ghi phí.</c:when>
+                <c:otherwise><span class="badge badge-warning plain">Chưa nối SePay</span> thủ thư xác nhận tay ở trang <a class="strong" style="color:var(--primary)" href="${ctx}/admin/payments">Thanh toán</a>.
+                  Muốn tự động: đặt biến môi trường <span class="mono">VLIB_SEPAY_API_KEY</span> và tạo webhook SePay trỏ tới <span class="mono">/api/payments/sepay</span>.</c:otherwise>
+              </c:choose></p>
+          </div>
+        </div>
+        <div class="panel-body row" style="justify-content:flex-end;padding-top:0"><button class="btn btn-primary" type="submit">Lưu tài khoản nhận</button></div>
+      </form>
     </div>
   </main>
 </div>

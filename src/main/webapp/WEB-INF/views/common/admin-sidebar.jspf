@@ -23,6 +23,8 @@
     <a class="side-link ${nav == 'reservations' ? 'active' : ''}" href="${ctx}/admin/reservations"><i data-lucide="bookmark"></i>Đặt trước
       <c:if test="${holdReadyCount > 0}"><span class="pill" style="background:var(--accent, #2563eb)" title="Đang giữ sách chờ độc giả đến lấy">${holdReadyCount}</span></c:if></a>
     <a class="side-link ${nav == 'readers' ? 'active' : ''}" href="${ctx}/admin/readers"><i data-lucide="users"></i>Độc giả</a>
+    <a class="side-link ${nav == 'payments' ? 'active' : ''}" href="${ctx}/admin/payments"><i data-lucide="qr-code"></i>Thanh toán
+      <c:if test="${paymentPendingCount > 0}"><span class="pill" style="background:var(--accent, #2563eb)" title="Yêu cầu chuyển khoản đang chờ">${paymentPendingCount}</span></c:if></a>
     <a class="side-link ${nav == 'reports' ? 'active' : ''}" href="${ctx}/admin/reports"><i data-lucide="chart-column"></i>Báo cáo</a>
     <a class="side-link ${nav == 'emails' ? 'active' : ''}" href="${ctx}/admin/emails"><i data-lucide="mail"></i>Nhật ký email</a>
 

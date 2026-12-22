@@ -36,7 +36,8 @@ public class CsrfFilter implements Filter {
         HttpServletResponse response = (HttpServletResponse) res;
         String path = request.getRequestURI().substring(request.getContextPath().length());
 
-        if (path.startsWith("/resources/") || path.startsWith("/qr/")) {   // file tĩnh, ảnh QR: bỏ qua
+        // file tĩnh, ảnh QR: bỏ qua. Webhook SePay do máy chủ SePay gọi, xác thực bằng khóa API (SepayWebhookController).
+        if (path.startsWith("/resources/") || path.startsWith("/qr/") || path.equals("/api/payments/sepay")) {
             chain.doFilter(req, res);
             return;
         }

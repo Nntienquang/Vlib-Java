@@ -15,13 +15,19 @@ import com.vlib.model.FinePayment;
 public class FineDAO extends DBContext {
 
     public void insert(long readerId, Long loanId, long amount, String collectedBy, String note) {
-        String sql = "INSERT INTO fine_payments (reader_id, loan_id, amount, paid_at, collected_by, note) VALUES (?, ?, ?, NOW(), ?, ?)";
+        insert(readerId, loanId, amount, collectedBy, note, "CASH");
+    }
+
+    /** method: CASH (tiền mặt tại quầy) | TRANSFER (chuyển khoản). */
+    public void insert(long readerId, Long loanId, long amount, String collectedBy, String note, String method) {
+        String sql = "INSERT INTO fine_payments (reader_id, loan_id, amount, paid_at, collected_by, note, method) VALUES (?, ?, ?, NOW(), ?, ?, ?)";
         try (PreparedStatement st = connection.prepareStatement(sql)) {
             st.setLong(1, readerId);
             if (loanId == null) st.setNull(2, Types.INTEGER); else st.setLong(2, loanId);
             st.setLong(3, amount);
             st.setString(4, collectedBy);
             st.setString(5, note);
+            st.setString(6, method);
             st.executeUpdate();
         } catch (SQLException e) {
             throw new DataException(e);
@@ -56,6 +62,7 @@ public class FineDAO extends DBContext {
                     f.setPaidAt(t == null ? null : t.toLocalDateTime());
                     f.setCollectedBy(rs.getString("collected_by"));
                     f.setNote(rs.getString("note"));
+                    f.setMethod(rs.getString("method"));
                     list.add(f);
                 }
             }

@@ -17,6 +17,12 @@ public class FinePayment {
     private LocalDateTime paidAt;
     private String collectedBy;
     private String note;
+    private String method = "CASH";
+
+    public String getMethod() { return method; }
+    public void setMethod(String method) { this.method = method == null ? "CASH" : method; }
+    public boolean isTransfer() { return "TRANSFER".equals(method); }
+    public String getMethodLabel() { return isTransfer() ? "Chuyển khoản" : "Tiền mặt"; }
 
     public String getAmountText() { return Fmt.money(amount); }
     public String getPaidAtText() { return paidAt == null ? "" : paidAt.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")); }

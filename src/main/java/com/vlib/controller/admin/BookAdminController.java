@@ -146,6 +146,10 @@ public class BookAdminController {
         e.isbn("isbn", f.getIsbn());
         if (f.getIsbn() != null && !f.getIsbn().isBlank() && !e.getMap().containsKey("isbn") && lib.isbnExists(f.getIsbn(), id))
             e.add("isbn", "ISBN này đã có trong thư viện.");
+        if (f.getBarcode() != null) {
+            if (!f.getBarcode().matches("\\d{8}|\\d{12,14}")) e.add("barcode", "Mã vạch gồm 8, 12, 13 hoặc 14 chữ số (đọc dưới vạch trên bìa).");
+            else if (lib.barcodeExists(f.getBarcode(), id)) e.add("barcode", "Mã vạch này đã gắn cho sách khác. Hai đầu sách khác nhau không nên dùng chung mã.");
+        }
         e.yearNotFuture("year", f.getYear());
         if (f.getPages() < 0) e.add("pages", "Số trang không được âm.");
         e.positive("copies", copies, "Số bản sao");
@@ -177,6 +181,28 @@ public class BookAdminController {
     }
 
     /** Xuất Excel đúng bộ lọc đang xem (US-43). */
+    @Autowired
+    private com.vlib.service.BookLookupService lookup;
+
+    /** Tra thông tin sách theo mã quét được (code) hoặc theo tên (title, author) để điền sẵn form thêm sách. */
+    @GetMapping("/lookup")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public java.util.Map<String, Object> lookup(@RequestParam(defaultValue = "") String code, @RequestParam(defaultValue = "") String title,
+                                                @RequestParam(defaultValue = "") String author) {
+        return code.isBlank() ? lookup.searchTitle(title, author) : lookup.lookup(code);
+    }
+
+    /**
+     * Tờ in mã vạch bìa (ISBN / 893...) của các sách khớp bộ lọc: dùng để demo, test quét khi không có sách thật,
+     * hoặc in dán lại cho sách bị mờ mã. Sách chưa có ISBN và mã vạch thì bỏ qua.
+     */
+    @GetMapping("/barcodes")
+    public String barcodes(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "") String cat,
+                           @RequestParam(defaultValue = "") String sort, Model model) {
+        model.addAttribute("books", lib.search(q, cat, sort, false).stream().filter(b -> b.getScanCode() != null).toList());
+        return "admin/books/barcodes";
+    }
+
     @GetMapping("/export")
     public ResponseEntity<byte[]> export(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "") String cat,
                                          @RequestParam(defaultValue = "") String sort) {

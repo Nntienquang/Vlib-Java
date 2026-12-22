@@ -35,7 +35,17 @@
         <div class="kpi">
           <div class="k">Phí cần nộp</div>
           <div class="v mono">${reader.totalOwedText}</div>
-          <div class="delta ${reader.debt > 0 ? 'down' : 'muted'}">${reader.debt > 0 ? 'Nộp tại quầy trước khi mượn tiếp' : 'Thanh toán tại quầy'}</div>
+          <c:choose>
+            <c:when test="${reader.debt > 0 && settings.bankReady}">
+              <form method="post" action="${ctx}/account/payments" class="mt-8">
+                <button class="btn btn-primary btn-sm" type="submit" style="max-width:100%;white-space:normal" title="Nộp ${reader.debtText} bằng chuyển khoản"><i data-lucide="qr-code"></i>Nộp qua QR</button>
+              </form>
+            </c:when>
+            <c:otherwise>
+              <div class="delta ${reader.debt > 0 ? 'down' : 'muted'}">${reader.debt > 0 ? 'Nộp tại quầy trước khi mượn tiếp' : (settings.bankReady ? 'Nộp tại quầy hoặc chuyển khoản' : 'Thanh toán tại quầy')}</div>
+            </c:otherwise>
+          </c:choose>
+          <c:if test="${reader.fineDue > 0}"><div class="tiny muted mt-8">Gồm ${reader.fineText} của sách chưa trả, nộp được sau khi trả sách.</div></c:if>
         </div>
       </div>
 
@@ -164,7 +174,7 @@
           <thead><tr><th>Thời gian</th><th>Sách</th><th>Nội dung</th><th class="num">Số tiền</th></tr></thead>
           <tbody>
             <c:forEach items="${payments}" var="p">
-              <tr><td class="mono small">${p.paidAtText}</td><td class="small"><c:out value="${p.bookTitle}"/></td><td class="small"><c:out value="${p.note}"/></td><td class="num strong">${p.amountText}</td></tr>
+              <tr><td class="mono small">${p.paidAtText}</td><td class="small"><c:out value="${p.bookTitle}"/></td><td class="small"><c:out value="${p.note}"/><div class="tiny muted">${p.methodLabel}</div></td><td class="num strong">${p.amountText}</td></tr>
             </c:forEach>
           </tbody>
         </table>

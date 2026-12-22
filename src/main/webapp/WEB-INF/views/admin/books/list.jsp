@@ -16,6 +16,7 @@
         </div>
         <div class="row wrap">
           <button class="btn" type="button" data-open="#importModal"><i data-lucide="file-spreadsheet"></i>Nhập từ Excel</button>
+          <a class="btn" href="${ctx}/admin/books/barcodes?q=${fn:escapeXml(q)}&amp;cat=${fn:escapeXml(cat)}&amp;sort=${fn:escapeXml(sort)}" target="_blank" title="In mã vạch bìa (ISBN / 893…) của các sách khớp bộ lọc, để quét thử khi không có sách thật"><i data-lucide="barcode"></i>In mã vạch bìa</a>
           <a class="btn" href="${ctx}/admin/books/export?q=${fn:escapeXml(q)}&amp;cat=${fn:escapeXml(cat)}&amp;sort=${fn:escapeXml(sort)}" title="Xuất các sách khớp bộ lọc đang chọn"><i data-lucide="download"></i>Xuất Excel</a>
           <a class="btn btn-primary" href="${ctx}/admin/books/new"><i data-lucide="plus"></i>Thêm đầu sách</a>
         </div>

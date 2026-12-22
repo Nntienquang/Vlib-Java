@@ -60,9 +60,10 @@ public class BookDAO extends DBContext {
     /** Thêm sách, trả về id vừa tạo. */
     public long insert(Book b) {
         String sql = "INSERT INTO books (isbn, title, category, publisher_id, publish_year, pages, "
-                   + "description, shelf, cover_hue, cover_style, price, language, created_date) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,CURDATE())";
+                   + "description, shelf, cover_hue, cover_style, price, language, barcode, created_date) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,CURDATE())";
         try (PreparedStatement st = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             fill(st, b);
+            st.setString(13, b.getBarcode());
             st.executeUpdate();
             try (ResultSet keys = st.getGeneratedKeys()) {
                 keys.next();
@@ -75,10 +76,11 @@ public class BookDAO extends DBContext {
 
     public void update(Book b) {
         String sql = "UPDATE books SET isbn=?, title=?, category=?, publisher_id=?, publish_year=?, pages=?, "
-                   + "description=?, shelf=?, cover_hue=?, cover_style=?, price=?, language=? WHERE id=?";
+                   + "description=?, shelf=?, cover_hue=?, cover_style=?, price=?, language=?, barcode=? WHERE id=?";
         try (PreparedStatement st = connection.prepareStatement(sql)) {
             fill(st, b);
-            st.setLong(13, b.getId());
+            st.setString(13, b.getBarcode());
+            st.setLong(14, b.getId());
             st.executeUpdate();
         } catch (SQLException e) {
             throw new DataException(e);
@@ -233,6 +235,19 @@ public class BookDAO extends DBContext {
         }
     }
 
+    /** Mã vạch trên bìa đã dùng cho sách khác chưa (so cả với ISBN của sách khác). */
+    public boolean barcodeExists(String code, Long excludeId) {
+        String sql = "SELECT COUNT(*) FROM books WHERE (barcode = ? OR REPLACE(isbn, '-', '') = ?) AND id <> ?";
+        try (PreparedStatement st = connection.prepareStatement(sql)) {
+            st.setString(1, code);
+            st.setString(2, code);
+            st.setLong(3, excludeId == null ? -1 : excludeId);
+            try (ResultSet rs = st.executeQuery()) { rs.next(); return rs.getInt(1) > 0; }
+        } catch (SQLException e) {
+            throw new DataException(e);
+        }
+    }
+
     private void fill(PreparedStatement st, Book b) throws SQLException {
         st.setString(1, b.getIsbn());
         st.setString(2, b.getTitle());
@@ -252,6 +267,7 @@ public class BookDAO extends DBContext {
         Book b = new Book();
         b.setId(rs.getLong("id"));
         b.setIsbn(rs.getString("isbn"));
+        b.setBarcode(rs.getString("barcode"));
         b.setTitle(rs.getString("title"));
         b.setAuthor(rs.getString("author"));
         b.setCategory(rs.getString("category"));

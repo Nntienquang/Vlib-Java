@@ -32,10 +32,22 @@
             <div class="field">
               <label class="label" for="isbn">ISBN</label>
               <div class="row" style="gap:6px">
-                <input class="input${not empty errors.isbn ? ' invalid' : ''}" id="isbn" name="isbn" value="<c:out value='${book.isbn}'/>" inputmode="numeric" pattern="[0-9\-]{10,17}">
-                <button class="btn btn-soft" type="button" title="Gợi ý thông tin bằng AI" data-toast="Sau này: gọi AI để tự điền tóm tắt, chủ đề và từ khóa từ ISBN." data-toast-type="info"><i data-lucide="sparkles"></i></button>
+                <input class="input${not empty errors.isbn ? ' invalid' : ''}" id="isbn" name="isbn" value="<c:out value='${book.isbn}'/>" inputmode="numeric" pattern="[0-9\-]{10,17}" autocomplete="off">
+                <button class="btn btn-soft" type="button" id="scanIsbnBtn" title="Quét mã vạch trên bìa bằng camera"><i data-lucide="scan-barcode"></i></button>
+                <button class="btn btn-soft" type="button" id="lookupBtn" title="Tra tên sách, tác giả, năm, NXB theo ISBN (hoặc theo tên nếu chưa có ISBN)"><i data-lucide="search"></i></button>
               </div>
               <c:if test="${not empty errors.isbn}"><span class="field-error">${errors.isbn}</span></c:if>
+              <span class="hint">Bấm nút camera và đưa bìa sau vào webcam, hoặc đặt con trỏ vào ô rồi quét bằng máy quét USB. Mã 978… là ISBN; mã 893… tự chuyển sang ô Mã vạch trên bìa.</span>
+            </div>
+            <div class="field">
+              <label class="label" for="barcode">Mã vạch trên bìa <span class="muted small">(nếu khác ISBN)</span></label>
+              <input class="input mono${not empty errors.barcode ? ' invalid' : ''}" id="barcode" name="barcode" value="<c:out value='${book.barcode}'/>" inputmode="numeric" maxlength="20" placeholder="Ví dụ 893…" autocomplete="off">
+              <c:if test="${not empty errors.barcode}"><span class="field-error">${errors.barcode}</span></c:if>
+              <span class="hint">Nhiều sách Việt Nam in mã hàng hóa 893… thay cho ISBN. Quầy mượn trả nhận cả hai loại.</span>
+            </div>
+            <div class="span-2" id="lookupBox" hidden style="grid-column:span 2">
+              <div class="alert alert-info" id="lookupNote"><i data-lucide="info"></i><span id="lookupText"></span></div>
+              <div class="lookup-hits" id="lookupHits"></div>
             </div>
             <div class="field">
               <label class="label" for="category">Chủ đề</label>
@@ -127,7 +139,7 @@
                 <input class="input${not empty errors.price ? ' invalid' : ''}" id="price" name="price" type="number" min="0" step="1000" value="${book.price > 0 ? book.price : ''}" placeholder="Dùng tính tiền đền khi độc giả làm mất">
                 <c:if test="${not empty errors.price}"><span class="field-error">${errors.price}</span></c:if>
               </div>
-              <p class="hint span-2" style="grid-column:span 2">Mỗi bản sao được cấp mã dạng BK + mã sách + số thứ tự và có nhãn QR riêng. Muốn bớt bản sao (mất, hỏng, thanh lý) hãy làm ở trang Bản sao.</p>
+              <p class="hint span-2" style="grid-column:span 2">Mỗi bản sao được cấp mã dạng BK + mã sách + số thứ tự, có nhãn in kèm mã QR và mã vạch riêng. Muốn bớt bản sao (mất, hỏng, thanh lý) hãy làm ở trang Bản sao.</p>
             </div>
           </div>
           <div class="row">
@@ -139,6 +151,169 @@
     </div>
   </main>
 </div>
+<dialog class="modal" id="scanIsbnModal">
+  <div class="modal-head"><h2 class="h3">Quét mã vạch trên bìa</h2><button class="btn btn-ghost btn-icon btn-sm" type="button" data-close aria-label="Đóng"><i data-lucide="x"></i></button></div>
+  <div class="modal-body stack">
+    <div class="scanner live" style="aspect-ratio:4/3"><div id="isbnReader"></div></div>
+    <select class="select" id="scanIsbnCam" hidden aria-label="Chọn camera"></select>
+    <p class="small" id="scanIsbnStatus" style="margin:0">Đang mở camera...</p>
+    <p class="tiny muted" style="margin:0">Đưa mã vạch ở bìa sau vào giữa khung, cách webcam 15–25 cm, đủ sáng. Không quét được thì gõ dãy số dưới vạch vào ô ISBN.</p>
+  </div>
+</dialog>
 <%@ include file="/WEB-INF/views/common/scripts.jspf" %>
+<script src="${ctx}/resources/vendor/html5-qrcode.min.js?v=${applicationScope.assetV}"></script>
+<script>
+  // Quét mã vạch bìa bằng camera (webcam laptop / điện thoại): đọc xong điền vào ô ISBN rồi tự phân loại 978 / 893
+  (function () {
+    var btn = document.getElementById('scanIsbnBtn'), dlg = document.getElementById('scanIsbnModal');
+    if (!btn || !dlg) return;
+    if (!VLib.scanCam) {   // trình duyệt còn giữ app.js bản cũ
+      btn.addEventListener('click', function () { VLib.toast('Trình duyệt đang dùng bản cũ. Bấm Ctrl+F5 để tải lại trang rồi thử lại.', 'error'); });
+      return;
+    }
+    var st = document.getElementById('scanIsbnStatus');
+    var F = window.Html5QrcodeSupportedFormats;
+    var scan = VLib.scanCam({
+      el: 'isbnReader', select: document.getElementById('scanIsbnCam'),
+      formats: F ? [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128] : undefined,
+      box: function (w, h) { return { width: Math.floor(w * 0.85), height: Math.floor(h * 0.45) }; },
+      status: function (t, kind) { st.textContent = t; st.style.color = kind === 'error' ? 'var(--red)' : ''; },
+      server: true, once: true,
+      // Chỉ nhận ISBN / mã vạch sách; bỏ qua QR quảng cáo in trên bìa (link nhà xuất bản)
+      accept: function (t) { return /^(\d{8}|\d{9}[\dXx]|\d{12,13})$/.test(String(t).replace(/[\s-]/g, '')); },
+      onCode: function (text) {
+        var isbn = document.getElementById('isbn');
+        isbn.value = String(text).trim();
+        isbn.dispatchEvent(new Event('change'));
+        scan.stop(); dlg.close();
+        VLib.toast('Đã đọc mã ' + text + '.', 'success');
+        var t = document.getElementById('title'); if (t && !t.value) t.focus();
+      }
+    });
+    dlg.addEventListener('close', function () { scan.stop(); });
+    btn.addEventListener('click', function () { dlg.showModal(); scan.start().catch(function () { }); });
+  })();
+</script>
+<script>
+  // Máy quét mã vạch gõ ISBN rồi nhấn Enter: không gửi form, chỉ chuyển sang ô kế tiếp
+  (function () {
+    var isbn = document.getElementById('isbn'), bar = document.getElementById('barcode');
+    if (!isbn) return;
+    var isNew = ${mode == 'edit' ? 'false' : 'true'};
+    var box = document.getElementById('lookupBox'), txt = document.getElementById('lookupText'), hits = document.getElementById('lookupHits');
+    var thisYear = String(new Date().getFullYear());
+    var titleMode = false, titleTimer = null;
+
+    function note(text, kind) {
+      box.hidden = false; txt.textContent = text;
+      document.getElementById('lookupNote').className = 'alert ' + (kind === 'ok' ? 'alert-success' : kind === 'error' ? 'alert-error' : 'alert-info');
+    }
+    function put(id, val, always) {
+      var el = document.getElementById(id);
+      if (!el || val === undefined || val === null || val === '') return false;
+      var empty = !el.value || (id === 'year' && el.value === thisYear);
+      if (!empty && !always) return false;
+      if (el.tagName === 'SELECT') { if (![].some.call(el.options, function (o) { return o.value === val || o.text === val; })) return false; }
+      el.value = val;
+      el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    }
+    function fill(d, always) {
+      var n = 0;
+      ['title', 'author', 'year', 'publisher', 'pages', 'language', 'description'].forEach(function (k) { if (put(k, d[k], always)) n++; });
+      if (d.isbn && !isbn.value) { isbn.value = d.isbn; n++; }
+      return n;
+    }
+    function lookupCode(code) {
+      if (!code) return;
+      note('Đang tra thông tin mã ' + code + '...', 'info'); hits.innerHTML = '';
+      fetch('${ctx}/admin/books/lookup?code=' + encodeURIComponent(code), { headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d.status === 'found') {
+            var n = fill(d, false);
+            note(d.message + (n ? ' (' + n + ' ô)' : ' Các ô đã có sẵn nội dung nên không ghi đè.') + ' Chủ đề và vị trí kệ bạn tự chọn.', 'ok');
+          } else if (d.status === 'exists') {
+            note(d.message, 'error');
+            hits.innerHTML = '<a class="btn btn-sm" href="${ctx}/admin/books/' + d.bookId + '/edit"><i data-lucide="pencil"></i>Mở sách #' + d.bookId + '</a>';
+            VLib.icons();
+          } else {
+            note(d.message, 'info');
+            if (d.status === 'notfound') {
+              if (d.publisher) put('publisher', d.publisher, false);
+              hits.innerHTML = '<button class="btn btn-sm" type="button" id="byTitleBtn"><i data-lucide="search"></i>Tra theo tên sách</button>';
+              document.getElementById('byTitleBtn').addEventListener('click', lookupTitle);
+              VLib.icons();
+              // Bản tái bản / sách mới: gõ tên trên bìa là tự gợi ý, khỏi bấm nút
+              titleMode = true;
+              var tt = document.getElementById('title');
+              if (tt.value.trim().length >= 3) lookupTitle(); else tt.focus();
+            }
+          }
+        }).catch(function () { note('Không tra được (mất mạng?). Hãy nhập tay.', 'info'); });
+    }
+    function lookupTitle() {
+      var t = document.getElementById('title').value.trim(), a = document.getElementById('author').value.trim();
+      if (!t) { note('Gõ tên sách (và tác giả nếu biết) rồi bấm nút tra lần nữa.', 'info'); document.getElementById('title').focus(); return; }
+      note('Đang tìm “' + t + '”...', 'info'); hits.innerHTML = '';
+      fetch('${ctx}/admin/books/lookup?title=' + encodeURIComponent(t) + '&author=' + encodeURIComponent(a), { headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          note(d.message, d.status === 'found' ? 'info' : 'info');
+          (d.items || []).forEach(function (it) {
+            var b = document.createElement('button'); b.type = 'button'; b.className = 'lookup-hit';
+            b.innerHTML = '<span class="strong"></span><span class="small muted"></span>';
+            var local = it.source === 'Thư viện';
+            b.firstChild.textContent = (local ? '📚 Đã có trong thư viện: ' : '') + it.title;
+            b.lastChild.textContent = (local
+              ? [it.author, it.publisher, it.editionYear ? 'ấn bản ' + it.editionYear : '', it.editionIsbn ? 'ISBN ' + it.editionIsbn : '', 'chép cả chủ đề, kệ, giá']
+              : [it.author, it.year, it.publisher, it.isbn ? 'ISBN ' + it.isbn : '', it.source]).filter(Boolean).join(' · ');
+            b.addEventListener('click', function () {
+              var scanned = isbn.value;
+              var n = fill(it, true);
+              if (local) ['category', 'shelf', 'price'].forEach(function (k) { if (put(k, it[k], true)) n++; });
+              titleMode = false; hits.innerHTML = '';
+              note('Đã điền ' + n + ' ô từ ' + (local ? 'ấn bản đã có (#' + it.bookId + ')' : it.source || 'Open Library') + '.'
+                + (scanned ? ' Giữ nguyên ISBN ' + scanned + ' vừa quét, nhớ sửa Năm xuất bản theo bản đang cầm.' : ' Kiểm tra lại trước khi lưu.'), 'ok');
+              var y = document.getElementById('year'); if (scanned && y) { y.focus(); y.select(); }
+            });
+            hits.appendChild(b);
+          });
+        }).catch(function () { note('Không tra được (mất mạng?). Hãy nhập tay.', 'info'); });
+    }
+    document.getElementById('title').addEventListener('input', function (e) {
+      if (!titleMode || !e.isTrusted) return;
+      clearTimeout(titleTimer);
+      if (this.value.trim().length >= 3) titleTimer = setTimeout(lookupTitle, 700);
+    });
+    document.getElementById('lookupBtn').addEventListener('click', function () {
+      var code = (isbn.value || (bar && bar.value) || '').replace(/[\s-]+/g, '');
+      if (code) lookupCode(code); else lookupTitle();
+    });
+
+    function settle() {
+      var v = isbn.value.replace(/[\s-]+/g, '');
+      // Mã 13 số không bắt đầu bằng 978/979 (vd 893...) hoặc mã 8/12 số không phải ISBN: chuyển sang ô mã vạch
+      if (bar && /^\d{8}$|^\d{12}$|^\d{14}$|^(?!97[89])\d{13}$/.test(v)) {
+        bar.value = v; isbn.value = '';
+        if (window.VLib) VLib.toast('Mã ' + v + ' không phải ISBN, đã chuyển sang ô Mã vạch trên bìa.', 'info');
+      } else { isbn.value = v; }
+      // Thêm sách mới: có mã là tự tra thông tin để khỏi gõ tay
+      if (isNew && v && v !== settle.last) { settle.last = v; lookupCode(v); }
+    }
+    if (bar) bar.addEventListener('change', function () { var v = bar.value.replace(/[\s-]+/g, ''); if (isNew && v && v !== settle.last) { settle.last = v; lookupCode(v); } });
+    [isbn, bar].forEach(function (el) {
+      if (!el) return;
+      el.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        if (el === isbn) settle();
+        var next = document.getElementById('title');
+        if (next && !next.value) next.focus();
+      });
+    });
+    isbn.addEventListener('change', settle);
+  })();
+</script>
 </body>
 </html>

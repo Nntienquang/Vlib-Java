@@ -6,7 +6,7 @@
 # Không có tên miền: bỏ DOMAIN và EMAIL, web chạy ở http://<IP của VPS>.
 # Chạy lại lần nữa vẫn an toàn: không xóa dữ liệu, không đổi mật khẩu đã tạo.
 #
-# Script làm: múi giờ VN, swap (nếu RAM < 2 GB), tường lửa, Java 17, MySQL 8, Tomcat 10.1,
+# Script làm: múi giờ VN, swap (nếu RAM < 3,5 GB), tường lửa, Java 17, MySQL 8, Tomcat 10.1,
 # Nginx, tạo CSDL + user riêng, file cấu hình /etc/vlib/vlib.env, dịch vụ vlib, sao lưu hằng ngày,
 # HTTPS miễn phí (Let's Encrypt) nếu có tên miền, và deploy file WAR nếu có.
 # =====================================================================
@@ -32,9 +32,9 @@ if [ -n "$DOMAIN" ] && [ -z "$EMAIL" ]; then die "Có DOMAIN thì cần EMAIL đ
 say "1/9 Múi giờ Asia/Ho_Chi_Minh (CSDL dùng CURDATE() nên giờ máy chủ phải đúng)"
 timedatectl set-timezone Asia/Ho_Chi_Minh || true
 
-say "2/9 Bộ nhớ swap (VPS 1 GB RAM dễ thiếu bộ nhớ khi chạy cả MySQL và Tomcat)"
+say "2/9 Bộ nhớ swap (VPS 1–2 GB RAM dễ thiếu bộ nhớ khi chạy cả MySQL và Tomcat)"
 mem_mb=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
-if [ "$mem_mb" -lt 2000 ] && ! swapon --show | grep -q .; then
+if [ "$mem_mb" -lt 3500 ] && ! swapon --show | grep -q .; then
   fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
   grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
   echo "Đã tạo swap 2 GB (RAM: ${mem_mb} MB)."
@@ -101,6 +101,10 @@ if [ ! -f /etc/vlib/vlib.env ]; then
   sed -e "s|^VLIB_DB_PASSWORD=.*|VLIB_DB_PASSWORD=$DB_PASS|" \
       -e "s|^VLIB_BASE_URL=.*|VLIB_BASE_URL=$BASE|" \
       "$HERE/vlib.env.example" > /etc/vlib/vlib.env
+elif [ -n "$DOMAIN" ]; then
+  # Chạy lại sau khi có tên miền: đổi địa chỉ website (link trong email) sang https://tên-miền
+  sed -i "s|^VLIB_BASE_URL=.*|VLIB_BASE_URL=$BASE|" /etc/vlib/vlib.env
+  echo "Đã đổi VLIB_BASE_URL thành $BASE."
 fi
 chown root:tomcat /etc/vlib/vlib.env
 chmod 640 /etc/vlib/vlib.env
@@ -141,6 +145,11 @@ say "9/9 HTTPS"
 if [ -n "$DOMAIN" ]; then
   if certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "$EMAIL" --redirect; then
     echo "Đã bật HTTPS cho https://$DOMAIN (tự gia hạn)."
+    # Ai mở bằng IP (hoặc link cũ trỏ về IP) thì chuyển sang tên miền thay vì Nginx báo 404
+    printf 'server {\n    listen 80 default_server;\n    listen [::]:80 default_server;\n    server_name _;\n    return 301 https://%s$request_uri;\n}\n' "$DOMAIN" > /etc/nginx/sites-available/vlib-ip
+    ln -sf /etc/nginx/sites-available/vlib-ip /etc/nginx/sites-enabled/vlib-ip
+    nginx -t && systemctl reload nginx
+    echo "Truy cập bằng IP sẽ tự chuyển sang https://$DOMAIN."
   else
     warn "Chưa cấp được chứng chỉ. Kiểm tra bản ghi DNS A của $DOMAIN đã trỏ về IP VPS, rồi chạy lại:"
     warn "  sudo certbot --nginx -d $DOMAIN -m $EMAIL --agree-tos --redirect"

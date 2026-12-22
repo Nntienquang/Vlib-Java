@@ -182,6 +182,44 @@ public class SchemaDAO extends DBContext {
         // Lịch sử đặt trước: yêu cầu đã đóng được giữ lại thay vì xóa
         addColumn("reservations", "closed_date", "DATE NULL");
         addColumn("reservations", "closed_by", "VARCHAR(150) NULL");
+
+        upgradeSprint6();
+        // Sprint 7: mã vạch in trên bìa khi khác ISBN (mã hàng hóa 893... của sách Việt Nam)
+        addColumn("books", "barcode", "VARCHAR(20) NULL UNIQUE");
+    }
+
+    /** Sprint 6: nhận phí bằng chuyển khoản VietQR, tự xác nhận qua webhook SePay. */
+    private void upgradeSprint6() {
+        addColumn("settings", "bank_bin", "VARCHAR(6) NULL");
+        addColumn("settings", "bank_account", "VARCHAR(30) NULL");
+        addColumn("settings", "bank_holder", "VARCHAR(100) NULL");
+        addColumn("fine_payments", "method", "VARCHAR(10) NOT NULL DEFAULT 'CASH'");
+        exec("CREATE TABLE IF NOT EXISTS payment_requests ("
+           + " id INT AUTO_INCREMENT PRIMARY KEY,"
+           + " code VARCHAR(20) NOT NULL UNIQUE,"
+           + " reader_id INT NOT NULL,"
+           + " amount INT NOT NULL,"
+           + " loan_ids VARCHAR(500) NOT NULL,"
+           + " status VARCHAR(10) NOT NULL DEFAULT 'PENDING',"
+           + " created_at DATETIME NOT NULL,"
+           + " created_by VARCHAR(150) NOT NULL,"
+           + " paid_at DATETIME NULL,"
+           + " paid_via VARCHAR(10) NULL,"
+           + " confirmed_by VARCHAR(150) NULL,"
+           + " bank_ref VARCHAR(100) NULL,"
+           + " received_amount INT NOT NULL DEFAULT 0,"
+           + " FOREIGN KEY (reader_id) REFERENCES readers(id) ON DELETE CASCADE)");
+        exec("CREATE TABLE IF NOT EXISTS bank_transactions ("
+           + " id INT AUTO_INCREMENT PRIMARY KEY,"
+           + " sepay_id BIGINT NOT NULL UNIQUE,"
+           + " gateway VARCHAR(50) NULL,"
+           + " account_number VARCHAR(30) NULL,"
+           + " amount INT NOT NULL,"
+           + " content VARCHAR(255) NULL,"
+           + " reference_code VARCHAR(100) NULL,"
+           + " received_at DATETIME NOT NULL,"
+           + " matched_code VARCHAR(20) NULL,"
+           + " result VARCHAR(255) NULL)");
     }
 
     /** Id tác giả theo tên; chưa có thì thêm mới. */

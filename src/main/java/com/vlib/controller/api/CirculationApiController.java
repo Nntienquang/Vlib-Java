@@ -56,30 +56,73 @@ public class CirculationApiController {
         if (code.startsWith("BK")) {
             BookCopy c = lib.copy(code);
             if (c == null) return fail("Không tìm thấy bản sao " + code + ".");
+            return scanCopy(c, mode, body, null);
+        }
+
+        // Mã vạch in sẵn trên bìa: ISBN (978...) hoặc mã hàng hóa (893...). Mã này chỉ cho biết đầu sách,
+        // nên hệ thống tự chọn bản sao phù hợp; trùng mã giữa nhiều đầu sách thì yêu cầu quét nhãn BK.
+        if (com.vlib.service.LibraryService.looksLikeBookBarcode(code)) {
+            java.util.Set<String> picked = new java.util.HashSet<>();
+            for (String p : body.getOrDefault("picked", "").split(",")) if (!p.isBlank()) picked.add(p.trim().toUpperCase());
+            List<BookCopy> all = lib.copiesByIsbn(code);
+            if (all.isEmpty()) return fail("Không có sách nào mang mã vạch " + code + " trong thư viện. Nhập mã này vào ô ISBN hoặc Mã vạch trên bìa của đầu sách.");
+            java.util.Map<Long, String> titles = new java.util.LinkedHashMap<>();
+            all.forEach(x -> titles.put(x.getBookId(), x.getBook().getTitle()));
+            if (titles.size() > 1) return fail("Mã vạch " + code + " trùng cho " + titles.size() + " đầu sách (" + String.join(", ", titles.values())
+                    + "). Hãy quét nhãn BK dán trên sách, và sửa lại mã vạch ở Đầu sách.");
+            String title = all.get(0).getBook().getTitle();
             if ("return".equals(mode)) {
-                Loan l = lib.activeLoanOfCopy(code);
-                if (l == null) return fail("Cuốn " + code + " không có phiếu mượn đang mở.");
-                Map<String, Object> res = ok("copy", l.getOverdueDays() > 0
-                        ? "Trả trễ " + l.getOverdueDays() + " ngày, phí " + Fmt.money(l.getFine()) + "." : null);
-                res.put("warning", l.getOverdueDays() > 0);
-                res.put("copy", copyJson(c));
-                Map<String, Object> loan = new LinkedHashMap<>();
-                loan.put("readerName", l.getReader().getName());
-                loan.put("dueDate", l.getDueDate());
-                loan.put("overdueDays", l.getOverdueDays());
-                loan.put("fine", l.getFine());
-                res.put("loan", loan);
-                return res;
+                List<BookCopy> out = all.stream().filter(x -> !picked.contains(x.getCode()) && lib.activeLoanOfCopy(x.getCode()) != null).toList();
+                if (out.isEmpty()) return fail("Không có cuốn “" + title + "” nào đang được mượn.");
+                if (out.size() > 1) return fail("Có " + out.size() + " cuốn “" + title + "” đang được mượn ("
+                        + out.stream().map(x -> lib.activeLoanOfCopy(x.getCode()).getReader().getName()).collect(java.util.stream.Collectors.joining(", "))
+                        + "). Hãy quét nhãn BK dán trên sách để biết đúng cuốn.");
+                return scanCopy(out.get(0), mode, body, "Quét ISBN: nhận trả bản " + out.get(0).getCode() + ".");
             }
             Reader r = lib.readerByCode(body.get("readerCode"));
             if (r == null) return fail("Hãy quét thẻ độc giả trước khi quét sách.");
-            String err = lib.canLend(c, r);
-            if (err != null) return fail(err);
-            Map<String, Object> res = ok("copy", null);
+            String firstErr = null;
+            BookCopy chosen = null;
+            // Ưu tiên bản đang giữ cho chính độc giả này (đặt trước), sau đó bản có sẵn bất kỳ
+            List<BookCopy> sorted = new java.util.ArrayList<>(all);
+            sorted.sort(java.util.Comparator.comparing((BookCopy x) -> !java.util.Objects.equals(x.getHoldForReaderId(), r.getId())).thenComparing(BookCopy::getCode));
+            for (BookCopy x : sorted) {
+                if (picked.contains(x.getCode())) continue;
+                String err = lib.canLend(x, r);
+                if (err == null) { chosen = x; break; }
+                if (firstErr == null) firstErr = err;
+            }
+            if (chosen == null) return fail("Không còn bản “" + title + "” nào cho mượn được" + (firstErr == null ? "." : ": " + firstErr));
+            return scanCopy(chosen, mode, body, "Quét ISBN: chọn bản " + chosen.getCode() + " (kệ " + chosen.getShelf() + ").");
+        }
+        return fail("Mã " + code + " không đúng định dạng. Mã thẻ bắt đầu bằng DG, mã sách bắt đầu bằng BK hoặc là ISBN (mã vạch 978...).");
+    }
+
+    /** Kiểm tra một bản sao cụ thể (quét nhãn BK hoặc được chọn từ ISBN). note: thông báo thêm khi chọn từ ISBN. */
+    private Map<String, Object> scanCopy(BookCopy c, String mode, Map<String, String> body, String note) {
+        String code = c.getCode();
+        if ("return".equals(mode)) {
+            Loan l = lib.activeLoanOfCopy(code);
+            if (l == null) return fail("Cuốn " + code + " không có phiếu mượn đang mở.");
+            String late = l.getOverdueDays() > 0 ? "Trả trễ " + l.getOverdueDays() + " ngày, phí " + Fmt.money(l.getFine()) + "." : null;
+            Map<String, Object> res = ok("copy", note == null ? late : (late == null ? note : note + " " + late));
+            res.put("warning", l.getOverdueDays() > 0);
             res.put("copy", copyJson(c));
+            Map<String, Object> loan = new LinkedHashMap<>();
+            loan.put("readerName", l.getReader().getName());
+            loan.put("dueDate", l.getDueDate());
+            loan.put("overdueDays", l.getOverdueDays());
+            loan.put("fine", l.getFine());
+            res.put("loan", loan);
             return res;
         }
-        return fail("Mã " + code + " không đúng định dạng. Mã thẻ bắt đầu bằng DG, mã sách bắt đầu bằng BK.");
+        Reader r = lib.readerByCode(body.get("readerCode"));
+        if (r == null) return fail("Hãy quét thẻ độc giả trước khi quét sách.");
+        String err = lib.canLend(c, r);
+        if (err != null) return fail(err);
+        Map<String, Object> res = ok("copy", note);
+        res.put("copy", copyJson(c));
+        return res;
     }
 
     /** Tạo phiếu mượn. Body: { readerCode, copyCodes: [...] } */

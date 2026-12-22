@@ -19,6 +19,7 @@
     .exp { font-size: 7pt; opacity: .85; }
     .qr { background: #fff; border-radius: 2mm; padding: 1.5mm; align-self: center; }
     .qr img { width: 27mm; height: 27mm; display: block; image-rendering: pixelated; }
+    .qr img.bc { width: 29mm; height: 8mm; margin: 1.5mm -1mm 0; }
     .note { font-size: 13px; color: #555; margin-top: 16px; }
     @media print { .note { display: none; } body { padding: 0; } }
   </style>
@@ -34,7 +35,7 @@
       </div>
       <div><div class="code">${reader.code}</div><div class="exp">Hạn thẻ ${reader.expiryDate}</div></div>
     </div>
-    <div class="qr"><img src="${ctx}/qr/${reader.code}" alt="QR ${reader.code}"></div>
+    <div class="qr"><img src="${ctx}/qr/${reader.code}" alt="QR ${reader.code}"><img class="bc" src="${ctx}/qr/bar/${reader.code}" alt="Mã vạch ${reader.code}"></div>
   </div>
   <p class="note">Khổ thẻ 85,6 x 54 mm. In ra giấy cứng hoặc chọn "Lưu dưới dạng PDF".</p>
   <script>window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 300); });</script>

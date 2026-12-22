@@ -22,10 +22,44 @@ public class SettingsController {
     @Autowired
     private LibraryService lib;
 
+    @Autowired
+    private com.vlib.service.payment.PaymentService payments;
+
     @GetMapping("/admin/settings")
     public String form(Model model) {
         model.addAttribute("mailEnabled", lib.getMail().isEnabled());
+        model.addAttribute("banks", com.vlib.service.payment.VietQr.BANKS);
+        model.addAttribute("autoConfirm", payments.isAutoConfirm());
         return "admin/settings";
+    }
+
+    /** Tài khoản nhận phí chuyển khoản (VietQR). Bỏ trống ngân hàng = tắt thanh toán chuyển khoản. */
+    @PostMapping("/admin/settings/bank")
+    public String saveBank(@RequestParam(defaultValue = "") String bankBin, @RequestParam(defaultValue = "") String bankAccount,
+                           @RequestParam(defaultValue = "") String bankHolder, RedirectAttributes ra) {
+        Settings s = lib.getSettings();
+        String bin = bankBin.trim();
+        String acc = bankAccount.replaceAll("[\\s.-]", "");
+        String holder = com.vlib.service.payment.VietQr.ascii(bankHolder).toUpperCase();
+        if (bin.isEmpty()) {
+            s.setBankBin(null); s.setBankAccount(null); s.setBankHolder(null);
+            lib.saveSettings();
+            ra.addFlashAttribute("toast", "Đã tắt nhận phí chuyển khoản. Độc giả nộp phí tại quầy.");
+            return "redirect:/admin/settings";
+        }
+        String err = null;
+        if (!com.vlib.service.payment.VietQr.BANKS.containsKey(bin)) err = "Hãy chọn ngân hàng trong danh sách.";
+        else if (!acc.matches("[A-Za-z0-9]{4,19}")) err = "Số tài khoản chỉ gồm chữ số (4 đến 19 ký tự).";
+        else if (holder.isBlank() || holder.length() > 100) err = "Hãy nhập tên chủ tài khoản (không quá 100 ký tự).";
+        if (err != null) {
+            ra.addFlashAttribute("toast", err);
+            ra.addFlashAttribute("toastType", "error");
+            return "redirect:/admin/settings#bank";
+        }
+        s.setBankBin(bin); s.setBankAccount(acc); s.setBankHolder(holder);
+        lib.saveSettings();
+        ra.addFlashAttribute("toast", "Đã lưu tài khoản nhận: " + s.getBankName() + " " + acc + " (" + holder + ").");
+        return "redirect:/admin/settings#bank";
     }
 
     /** Nhận dạng chuỗi rồi tự kiểm tra, để ô bỏ trống hay gõ chữ báo lỗi rõ ràng thay vì trang lỗi 400. */
@@ -45,6 +79,8 @@ public class SettingsController {
             model.addAttribute("errors", e.getMap());
             model.addAttribute("form", p);
             model.addAttribute("mailEnabled", lib.getMail().isEnabled());
+            model.addAttribute("banks", com.vlib.service.payment.VietQr.BANKS);
+            model.addAttribute("autoConfirm", payments.isAutoConfirm());
             model.addAttribute("toast", "Có " + e.getMap().size() + " ô cần sửa trước khi lưu.");
             model.addAttribute("toastType", "error");
             return "admin/settings";

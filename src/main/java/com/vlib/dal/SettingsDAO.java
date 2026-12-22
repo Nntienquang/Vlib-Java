@@ -22,6 +22,9 @@ public class SettingsDAO extends DBContext {
                 s.setRemindBeforeDays(rs.getInt("remind_before_days"));
                 s.setLibraryName(rs.getString("library_name"));
                 s.setEmail(rs.getString("email"));
+                s.setBankBin(rs.getString("bank_bin"));
+                s.setBankAccount(rs.getString("bank_account"));
+                s.setBankHolder(rs.getString("bank_holder"));
             }
         } catch (SQLException e) {
             throw new DataException(e);
@@ -31,7 +34,8 @@ public class SettingsDAO extends DBContext {
 
     public void update(Settings s) {
         String sql = "UPDATE settings SET loan_days=?, max_books=?, fine_per_day=?, renew_times=?, "
-                   + "reserve_hold_days=?, remind_before_days=?, library_name=?, email=? WHERE id = 1";
+                   + "reserve_hold_days=?, remind_before_days=?, library_name=?, email=?, "
+                   + "bank_bin=?, bank_account=?, bank_holder=? WHERE id = 1";
         try (PreparedStatement st = connection.prepareStatement(sql)) {
             st.setInt(1, s.getLoanDays());
             st.setInt(2, s.getMaxBooks());
@@ -41,6 +45,9 @@ public class SettingsDAO extends DBContext {
             st.setInt(6, s.getRemindBeforeDays());
             st.setString(7, s.getLibraryName());
             st.setString(8, s.getEmail());
+            st.setString(9, s.getBankBin());
+            st.setString(10, s.getBankAccount());
+            st.setString(11, s.getBankHolder());
             st.executeUpdate();
         } catch (SQLException e) {
             throw new DataException(e);
