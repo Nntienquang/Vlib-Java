@@ -67,14 +67,14 @@
         <%@ include file="/WEB-INF/views/common/pagination.jspf" %>
       </div>
 
-      <div class="panel mt-24">
-        <div class="panel-head"><h2 class="h3">Giao dịch SePay báo về gần đây</h2><span class="small muted">20 giao dịch mới nhất, kể cả giao dịch không khớp mã</span></div>
+      <div class="panel mt-24" id="bank">
+        <div class="panel-head"><h2 class="h3">Giao dịch SePay báo về</h2><span class="small muted">${txPg.total} giao dịch, mới nhất trước, kể cả giao dịch không khớp mã</span></div>
         <div class="table-wrap">
           <table class="table">
             <thead><tr><th>Thời điểm</th><th class="num">Số tiền</th><th>Nội dung</th><th>Mã khớp</th><th>Kết quả</th></tr></thead>
             <tbody>
-              <c:if test="${empty transactions}"><tr><td colspan="5" class="muted" style="text-align:center;padding:28px">${autoConfirm ? 'Chưa có giao dịch nào.' : 'Chưa nối SePay nên chưa có giao dịch tự động.'}</td></tr></c:if>
-              <c:forEach items="${transactions}" var="t">
+              <c:if test="${empty txPg.items}"><tr><td colspan="5" class="muted" style="text-align:center;padding:28px">${autoConfirm ? 'Chưa có giao dịch nào.' : 'Chưa nối SePay nên chưa có giao dịch tự động.'}</td></tr></c:if>
+              <c:forEach items="${txPg.items}" var="t">
                 <tr>
                   <td class="mono small">${t.receivedAtText}<div class="tiny muted"><c:out value="${t.gateway}"/> <c:out value="${t.referenceCode}"/></div></td>
                   <td class="num strong">${t.amountText}</td>
@@ -86,6 +86,9 @@
             </tbody>
           </table>
         </div>
+        <c:set var="pg" value="${txPg}" /><c:set var="pageBase" value="${txBase}" /><c:set var="pgParam" value="tpage" /><c:set var="pgSizeParam" value="tsize" /><c:set var="pgHash" value="#bank" /><c:set var="pgNoSize" value="${true}" /><c:set var="pgLabel" value="giao dịch" />
+        <%@ include file="/WEB-INF/views/common/pagination.jspf" %>
+        <c:remove var="pg" scope="page" /><c:remove var="pageBase" scope="page" /><c:remove var="pgParam" scope="page" /><c:remove var="pgSizeParam" scope="page" /><c:remove var="pgHash" scope="page" /><c:remove var="pgNoSize" scope="page" /><c:remove var="pgLabel" scope="page" />
       </div>
     </div>
   </main>

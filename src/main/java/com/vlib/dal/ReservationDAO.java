@@ -53,6 +53,19 @@ public class ReservationDAO extends DBContext {
         }
     }
 
+    /** Đăng ký mượn khi sách còn trên kệ: giữ sách ngay từ hôm nay (READY). Trả về id. */
+    public long insertReady(long readerId, long bookId) {
+        String sql = "INSERT INTO reservations (reader_id, book_id, created_date, status, ready_date) VALUES (?, ?, CURDATE(), 'READY', CURDATE())";
+        try (PreparedStatement st = connection.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS)) {
+            st.setLong(1, readerId);
+            st.setLong(2, bookId);
+            st.executeUpdate();
+            try (ResultSet keys = st.getGeneratedKeys()) { keys.next(); return keys.getLong(1); }
+        } catch (SQLException e) {
+            throw new DataException(e);
+        }
+    }
+
     /** Hủy một yêu cầu đặt trước. Các vị trí phía sau tự lùi lên vì vị trí tính theo thứ tự id. */
     public void delete(long id) {
         close(id, Reservation.CANCELLED, null);

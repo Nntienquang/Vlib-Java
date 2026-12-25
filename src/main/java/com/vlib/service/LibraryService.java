@@ -789,10 +789,23 @@ public class LibraryService {
             throw new IllegalStateException("Thẻ của bạn đang bị khóa hoặc đã hết hạn, chưa đặt trước được. Hãy liên hệ thư viện.");
         long active = reservationsOf(readerId).size();
         if (active >= settings.getMaxBooks())
-            throw new IllegalStateException("Bạn đã có " + active + " yêu cầu đặt trước, tối đa " + settings.getMaxBooks()
+            throw new IllegalStateException("Bạn đã có " + active + " yêu cầu mượn / đặt trước, tối đa " + settings.getMaxBooks()
                     + ". Hãy hủy bớt hoặc nhận sách trước khi đặt thêm.");
-        if (b.getAvailableCopies() > 0)
-            throw new IllegalStateException("“" + b.getTitle() + "” đang còn " + b.getAvailableCopies() + " cuốn trên kệ, bạn đến thư viện mượn trực tiếp, không cần đặt trước.");
+        if (b.getAvailableCopies() > 0) {
+            // Còn sách trên kệ: đăng ký mượn = giữ ngay 1 cuốn, độc giả đến quầy nhận trong số ngày giữ.
+            // Áp đúng điều kiện mượn ở quầy (quá hạn, nợ phí, đủ số cuốn) để không giữ sách cho người không mượn được.
+            String err = canBorrow(rd);
+            if (err != null) throw new IllegalStateException(err.replace(rd.getName(), "Bạn"));
+            long held = reservationsOf(readerId).stream().filter(x -> Reservation.READY.equals(x.getStatus())).count();
+            if (rd.getActiveLoans() + held >= settings.getMaxBooks())
+                throw new IllegalStateException("Bạn đang mượn " + rd.getActiveLoans() + " cuốn và có " + held + " cuốn đang giữ chờ nhận, tối đa "
+                        + settings.getMaxBooks() + ". Hãy nhận hoặc hủy bớt sách đang giữ.");
+            long id;
+            try (ReservationDAO dao = new ReservationDAO()) { id = dao.insertReady(readerId, bookId); }
+            reload();
+            notifyReady(List.of(id));
+            return reservationFor(readerId, bookId);
+        }
         try (ReservationDAO dao = new ReservationDAO()) { dao.insert(readerId, bookId); }
         reload();
         return reservationFor(readerId, bookId);
@@ -1287,13 +1300,13 @@ public class LibraryService {
         for (Long id : reservationIds) {
             Reservation r = reservation(id);
             if (r == null) continue;
-            String html = emailLayout("Sách bạn đặt trước đã sẵn sàng",
+            String html = emailLayout("Sách của bạn đã sẵn sàng",
                     "<p>Chào " + Fmt.html(r.getReader().getName()) + ",</p>"
-                  + "<p>Cuốn <b>" + Fmt.html(r.getBook().getTitle()) + "</b> bạn đặt trước đã có tại thư viện (kệ "
-                  + Fmt.html(r.getBook().getShelf()) + "). Thư viện giữ sách cho bạn trong <b>" + settings.getReserveHoldDays()
-                  + " ngày</b>, quá hạn này yêu cầu sẽ tự hủy để chuyển cho người tiếp theo.</p>"
+                  + "<p>Cuốn <b>" + Fmt.html(r.getBook().getTitle()) + "</b> đã được thư viện giữ riêng cho bạn (kệ "
+                  + Fmt.html(r.getBook().getShelf()) + "). Hãy đến nhận <b>trước hết ngày " + r.holdUntil(settings.getReserveHoldDays())
+                  + "</b>; quá hạn này yêu cầu sẽ tự hủy để chuyển sách cho người khác.</p>"
                   + "<p>Mang thẻ độc giả (mã " + r.getReader().getCode() + ") đến quầy để nhận sách.</p>");
-            mail.send(r.getReader().getEmail(), "[VLib] Sách đặt trước đã sẵn sàng: " + r.getBook().getTitle(), html, "READY", r.getReader().getId(), null);
+            mail.send(r.getReader().getEmail(), "[VLib] Sách đã sẵn sàng để nhận: " + r.getBook().getTitle(), html, "READY", r.getReader().getId(), null);
         }
     }
 

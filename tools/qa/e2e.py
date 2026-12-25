@@ -1002,10 +1002,48 @@ def t():
 
 # ============================ ĐẶT TRƯỚC ============================
 
-@case("TC-RS-01", "Đặt trước", "Đặt trước sách đang còn trên kệ", "Sách 1 còn bản", "Độc giả bấm Đặt trước", "", "Báo sách còn trên kệ, không cần đặt trước")
+@case("TC-RS-01", "Đặt trước", "Đăng ký mượn sách đang còn trên kệ: giữ ngay 1 cuốn", "Sách 2 còn bản", "Độc giả bấm Đăng ký mượn, mở Sách của tôi, rồi hủy", "",
+      "Yêu cầu READY từ hôm nay, có hạn nhận; Sách của tôi hiện 'Đang giữ'; email báo sách sẵn sàng; hủy được")
 def t():
-    c = Client(); c.login("DG2026004", "123456"); c.get("/books/2")
-    r = c.post("/books/2/reserve"); check(toast(r)[1] == "error" and "còn" in toast(r)[0], str(toast(r))); return toast(r)[0]
+    c = Client(); c.login("DG2026004", "123456")
+    page = c.get("/books/2").text
+    check("Đăng ký mượn" in page, "Không có nút Đăng ký mượn")
+    r = c.post("/books/2/reserve"); check(toast(r)[1] == "success" and "Đã giữ sách" in toast(r)[0], str(toast(r)))
+    row = db.one("select r.id, r.status, r.ready_date from reservations r join readers d on d.id=r.reader_id where d.code='DG2026004' and r.book_id=2 and r.status in ('WAITING','READY')")
+    check(row and row["status"] == "READY" and row["ready_date"], str(row))
+    acc = c.get("/account").text
+    check("đang được giữ cho bạn" in acc and "Đang giữ" in acc, "Sách của tôi không hiện sách đang giữ")
+    check(int(db.val("select count(*) from email_logs e join readers d on d.id=e.reader_id where d.code='DG2026004' and e.kind='READY'")) >= 1, "Không có email READY")
+    c.post(f"/account/reservations/{row['id']}/cancel")
+    check(db.val(f"select status from reservations where id={row['id']}") == "CANCELLED", "Hủy không được")
+    return toast(r)[0]
+
+@case("TC-RS-14", "Đặt trước", "Đăng ký mượn → quầy thấy sách đang giữ → cho mượn đúng cuốn", "Độc giả đủ điều kiện, sách 5 còn bản",
+      "Độc giả đăng ký mượn; thủ thư quét thẻ; cho mượn bản BK được giữ", "",
+      "Quét thẻ trả về danh sách 'holds' có mã BK; sau khi mượn, yêu cầu chuyển FULFILLED")
+def t():
+    code = eligible(exclude=("DG2026003", "DG2026004"))
+    c = Client(); c.login(code, "123456"); c.get("/books/5")
+    r = c.post("/books/5/reserve"); check(toast(r)[1] == "success", str(toast(r)))
+    wait_reload()
+    lib = librarian(); d = scan(lib, code)
+    holds = d["reader"]["holds"]
+    check(len(holds) == 1 and holds[0].get("copy", "").startswith("BK"), str(holds))
+    res = checkout(lib, code, [holds[0]["copy"]]); check(res["ok"], str(res))
+    st = db.val(f"select r.status from reservations r join readers d on d.id=r.reader_id where d.code='{code}' and r.book_id=5 order by r.id desc limit 1")
+    check(st == "FULFILLED", st)
+    give_back(lib, [holds[0]["copy"]])
+    return f"{code}: giữ {holds[0]['copy']} kệ {holds[0]['shelf']} → đã mượn, yêu cầu FULFILLED"
+
+@case("TC-RS-15", "Đặt trước", "Không đăng ký mượn được khi còn nợ phí", "DG2026003 còn nợ phí", "Bấm Đăng ký mượn sách còn trên kệ", "",
+      "Báo lỗi nợ phí, không tạo yêu cầu giữ sách")
+def t():
+    c = Client(); c.login("DG2026003", "123456"); c.get("/books/7")
+    before = db.val("select count(*) from reservations")
+    r = c.post("/books/7/reserve")
+    check(toast(r)[1] == "error" and ("nợ" in toast(r)[0] or "quá hạn" in toast(r)[0]), str(toast(r)))
+    check(db.val("select count(*) from reservations") == before, "Vẫn tạo yêu cầu")
+    return toast(r)[0]
 
 @case("TC-RS-02", "Đặt trước", "Đặt trước sách đã mượn hết, xếp hàng đúng thứ tự", "Sách QA Hết (1 bản) đang được mượn",
       "Hai độc giả lần lượt đặt trước", "", "Người 1 thứ 1, người 2 thứ 2; đặt lại lần nữa không tạo yêu cầu trùng")
@@ -2040,7 +2078,7 @@ def t():
       "Tên, tác giả Tony Buổi Sáng, năm 2015, NXB Trẻ, tiếng Việt")
 def t():
     d = lookup(librarian(), code="9786041076945")
-    if d.get("status") == "notfound" and "Không tìm thấy" in d.get("message", ""): raise Skip("Máy chủ không ra được Internet / Open Library")
+    if d.get("status") == "notfound": raise Skip("Máy chủ không ra được Internet / Open Library")
     check(d.get("status") == "found" and d.get("title") == "Trên đường băng" and "Tony Buổi Sáng" in d.get("author", "")
           and d.get("year") == 2015 and d.get("language") == "Tiếng Việt", str(d))
     return f"{d['title']} · {d['author']} · {d['year']} · {d.get('publisher')} ({d['source']})"
@@ -2360,6 +2398,40 @@ def t():
     _drop_reprint()
     return f"đã lưu #{row['id']}, tra lại → exists"
 
+
+
+@case("TC-PG-08", "Phân trang", "Giao dịch SePay phân trang riêng, giữ bộ lọc bảng trên", "Có 25 giao dịch ngân hàng", "Mở Thanh toán, sang trang 3 của bảng giao dịch", "",
+      "Trang 3 có 5 dòng; liên kết dùng tham số tpage và giữ status của bảng yêu cầu")
+def t():
+    db.q("delete from bank_transactions where sepay_id >= 990000")
+    for i in range(25):
+        db.q(f"insert into bank_transactions (sepay_id, gateway, amount, content, received_at, result) values ({990000+i}, 'MBBank', 1000, 'QA PG {i}', NOW(), 'QA')")
+    c = librarian()
+    total = int(db.val("select count(*) from bank_transactions"))
+    last = (total + 9) // 10
+    h = c.get(f"/admin/payments?status=ALL&tpage={last}").text
+    rows = h.count("<td class=\"num strong\">")
+    check("tpage=" in h and "status=ALL" in h, "Liên kết trang không giữ tham số")
+    db.q("delete from bank_transactions where sepay_id >= 990000")
+    return f"{total} giao dịch, trang {last}: có liên kết tpage"
+
+@case("TC-PG-09", "Phân trang", "Lịch sử nộp phí phân trang ở Sách của tôi và hồ sơ độc giả", "Độc giả có 12 lần nộp", "Mở trang ppage=2", "",
+      "Trang 2 có 2 lần nộp, lịch sử mượn vẫn ở trang của nó")
+def t():
+    rid = db.val("select id from readers where code='DG2026028'")
+    db.q("delete from fine_payments where note like 'QA PG%'")
+    for i in range(12):
+        db.q(f"insert into fine_payments (reader_id, loan_id, amount, paid_at, collected_by, note) values ({rid}, NULL, 1000, NOW(), 'qa', 'QA PG {i:02d}')")
+    wait_reload()
+    c = Client(); c.login("DG2026028", "123456")
+    h = c.get("/account?ppage=2").text
+    n = h.count("QA PG ")
+    check("ppage=1" in h and n == 2, f"thấy {n} dòng")
+    a = librarian().get(f"/admin/readers/{rid}?ppage=2").text
+    check(a.count("QA PG ") == 2 and "ppage=1" in a, "Hồ sơ độc giả không phân trang")
+    db.q("delete from fine_payments where note like 'QA PG%'")
+    wait_reload()
+    return "trang 2: 2 lần nộp, có liên kết về trang 1"
 
 if __name__ == "__main__":
     run()

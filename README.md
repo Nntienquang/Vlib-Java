@@ -169,7 +169,7 @@ Trình duyệt ──► AuthFilter (Servlet Filter) ──► DispatcherServlet
 - **Không thêm thư viện mới**: Excel đọc/ghi bằng `java.util.zip` + XML, email gửi bằng Socket SMTP, PDF in bằng trình duyệt (Lưu dưới dạng PDF).
 - **CSDL tự nâng cấp** khi chạy (`dal/SchemaDAO`). Muốn dữ liệu demo mới nhất thì chạy lại `database/vlib.sql`.
 - **Gửi email thật bằng Gmail**: xem hướng dẫn trong `src/main/resources/mail.properties`. Mặc định chỉ ghi vào Nhật ký email.
-- **Kiểm thử**: `mvn test` hoặc Eclipse Run As > JUnit Test (64 test, gồm test DAO) và `tools/qa` (188 ca HTTP + 6 ca giao diện, xem `tools/qa/README.md`).
+- **Kiểm thử**: `mvn test` hoặc Eclipse Run As > JUnit Test (64 test, gồm test DAO) và `tools/qa` (190 ca HTTP + 6 ca giao diện, xem `tools/qa/README.md`).
 
 ## 7c. Sprint 4: tác giả, nhà xuất bản, đánh giá (đã xong, đã kiểm thử)
 
@@ -245,6 +245,15 @@ CSDL cũ tự thêm các cột này khi chạy ứng dụng (`SchemaDAO.upgradeS
 - **Sách tái bản / sách mới chưa có trên mạng** (không nguồn miễn phí nào có đủ ISBN Việt Nam): vẫn giữ ISBN vừa quét, đoán NXB từ tiền tố (978-604-0 Giáo dục VN, 978-604-1 Trẻ, 978-604-2 Kim Đồng) và đưa con trỏ vào ô Tên sách. Gõ tên (có dấu hay không dấu đều được) là tự gợi ý: **ấn bản đã có trong thư viện lên đầu** (chép cả chủ đề, kệ, giá), sau đó tới Open Library. Lưu xong, lần sau quét ISBN đó là nhận ra ngay, kể cả ở quầy mượn/trả.
 - **Giải mã trên máy chủ** (`POST /admin/scan/decode`, `service/BarcodeDecoder`): bộ quét JavaScript trong trình duyệt hay bỏ sót mã vạch nhỏ trên webcam laptop, nên cứ ~1,2 giây trình duyệt gửi thêm 1 khung hình gốc (xin độ phân giải tới 1920×1080) lên máy chủ. ZXing bản Java tăng tương phản, unsharp mask (giống `cv2.addWeighted` + `GaussianBlur`), phóng to vùng khung ngắm và quét từng ô chồng nhau, trả về mọi mã đọc được; trình duyệt ưu tiên ISBN/mã 893, bỏ QR quảng cáo trên bìa. Chỉ nhân viên gọi được, tối đa 2 ảnh xử lý cùng lúc, ảnh không được lưu. Dùng cho cả form thêm sách và quầy mượn/trả.
 - Cấu hình: `VLIB_BOOK_LOOKUP=false` để tắt; `VLIB_GOOGLE_BOOKS_KEY` (tùy chọn) để Google Books không bị giới hạn lượt gọi chung.
+
+### 7i. Đăng ký mượn trực tuyến (Sprint 8)
+
+- **Còn sách trên kệ:** độc giả bấm **Đăng ký mượn** ở trang sách → hệ thống giữ ngay 1 cuốn (`reservations.status = READY`, `ready_date = hôm nay`), gửi email báo, độc giả đến quầy nhận trong số ngày giữ (Cài đặt, mặc định 3). Áp đúng điều kiện mượn ở quầy: thẻ hoạt động, không quá hạn, không nợ phí, số cuốn đang mượn + đang giữ chưa vượt tối đa.
+- **Hết sách:** như cũ, **Đặt trước** để xếp hàng; có người trả thì người đứng đầu được giữ sách và nhận email.
+- **Sách của tôi:** dải thông báo "N cuốn đang được giữ cho bạn", mục *Đăng ký mượn & đặt trước* ghi hạn nhận và kệ; hủy được.
+- **Quầy:** quét thẻ độc giả là hiện danh sách sách đang giữ (tên, kệ, mã BK, hạn), bấm **Thêm vào phiếu** để thêm đúng cuốn đã giữ. Cho mượn xong yêu cầu chuyển *Đã nhận sách*; quá hạn giữ thì tự hủy (tác vụ mỗi giờ) và chuyển cho người kế tiếp.
+- **Camera trên điện thoại:** khung ngắm do VLib tự vẽ trên phần video đang thấy (thư viện quét cả khung hình), máy chủ chỉ nhận phần đang hiển thị; quét nhầm loại mã (nhãn BK, thẻ DG, QR quảng cáo) thì báo rõ.
+- **Phân trang:** lịch sử nộp phí (Sách của tôi, hồ sơ độc giả) và giao dịch SePay có phân trang riêng (`ppage`, `tpage`) không làm mất trang của bảng chính.
 
 ## 8. Bản xem trước không cần Tomcat
 

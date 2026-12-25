@@ -142,18 +142,21 @@
               </c:forEach>
             </div>
           </div>
-          <div class="panel">
-            <div class="panel-head"><h2 class="h3">Đã nộp phí</h2><c:if test="${paymentCount > 10}"><span class="small muted">10 / ${paymentCount} lần gần nhất</span></c:if></div>
+          <div class="panel" id="payments">
+            <div class="panel-head"><h2 class="h3">Đã nộp phí</h2><c:if test="${payPg.total > 0}"><span class="small muted">${payPg.total} lần</span></c:if></div>
             <div class="panel-body stack">
               <c:if test="${reader.debt > 0 && settings.bankReady}">
                 <form action="${ctx}/admin/readers/${reader.id}/payments" method="post">
                   <button class="btn btn-primary" type="submit" style="width:100%"><i data-lucide="qr-code"></i>Tạo mã QR chuyển khoản ${reader.debtText}</button>
                 </form>
               </c:if>
-              <c:if test="${empty payments}"><p class="muted small">Chưa có lần nộp nào.</p></c:if>
-              <c:forEach items="${payments}" var="p">
+              <c:if test="${empty payPg.items}"><p class="muted small">Chưa có lần nộp nào.</p></c:if>
+              <c:forEach items="${payPg.items}" var="p">
                 <div class="row-between small"><span><span class="mono">${p.paidAtText}</span><br><span class="tiny muted"><span class="badge plain ${p.transfer ? 'badge-info' : ''}" style="font-size:.7rem">${p.methodLabel}</span> <c:out value="${p.note}"/>, thu bởi <c:out value="${p.collectedBy}"/></span></span><span class="strong">${p.amountText}</span></div>
               </c:forEach>
+              <c:set var="pg" value="${payPg}" /><c:set var="pageBase" value="${payBase}" /><c:set var="pgParam" value="ppage" /><c:set var="pgSizeParam" value="psize" /><c:set var="pgHash" value="#payments" /><c:set var="pgNoSize" value="${true}" /><c:set var="pgLabel" value="lần nộp" />
+              <%@ include file="/WEB-INF/views/common/pagination.jspf" %>
+              <c:remove var="pg" scope="page" /><c:remove var="pageBase" scope="page" /><c:remove var="pgParam" scope="page" /><c:remove var="pgSizeParam" scope="page" /><c:remove var="pgHash" scope="page" /><c:remove var="pgNoSize" scope="page" /><c:remove var="pgLabel" scope="page" />
             </div>
           </div>
           <div class="panel">

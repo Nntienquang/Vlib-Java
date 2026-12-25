@@ -278,7 +278,7 @@
 })();
 
 /* ---------- Camera quét mã dùng chung (quầy mượn trả, form thêm sách) ----------
-   VLib.scanCam({ el: 'reader', select: <select>, status: fn(text, kind), formats: [...], box: fn, onCode: fn, server: true, accept: fn(text) → false để bỏ qua mã không liên quan })
+   VLib.scanCam({ el: 'reader', select: <select>, status: fn(text, kind), formats: [...], guide: 'wide'|'square', onCode: fn, server: true, accept: fn(text) → false để bỏ qua mã không liên quan, onReject: fn(text) })
    - server: true → gửi thêm khung hình lên máy chủ giải mã (ZXing Java), đọc mã vạch bìa sách trên webcam tốt hơn.
    - Tự chọn camera thật (bỏ qua camera ảo OBS/Camo/Snap...), nhớ lựa chọn trong trình duyệt.
    - Báo lỗi dễ hiểu: chưa cho phép, camera đang bị ứng dụng khác dùng, không có camera, hình đen. */
@@ -346,23 +346,51 @@
         experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
       status('Đang mở camera...', 'info');
       done = false;
-      // Xin độ phân giải cao nhất webcam có (mặc định thư viện chỉ lấy ~640x480 nên vạch EAN bị nhòe)
-      var vc = { deviceId: { exact: id }, width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: 'continuous' }] };
-      return cam.start({ deviceId: { exact: id } }, { fps: 12, qrbox: o.box, videoConstraints: vc },
-        function (t) { if (!o.accept || o.accept(t)) emit(t, false); }, function () { })
+      // Xin độ phân giải cao (mặc định thư viện chỉ lấy ~640x480 nên vạch EAN bị nhòe). Điện thoại: 1280 là đủ nét, đỡ nóng máy.
+      var touch = matchMedia('(pointer: coarse)').matches;
+      var vc = { deviceId: { exact: id }, width: { ideal: touch ? 1280 : 1920 }, height: { ideal: touch ? 720 : 1080 }, advanced: [{ focusMode: 'continuous' }] };
+      // Không truyền qrbox: khung tô của thư viện tính theo video gốc nên lệch khi CSS cắt video (object-fit: cover),
+      // nhất là điện thoại dọc. Thư viện quét cả khung hình, còn khung ngắm do VLib tự vẽ (guide) khớp phần đang thấy.
+      return cam.start({ deviceId: { exact: id } }, { fps: touch ? 8 : 10, videoConstraints: vc },
+        function (t) { if (!o.accept || o.accept(t)) emit(t, false); else reject(t); }, function () { })
         .then(function () {
           running = true;
+          guide();
           if (o.server) startAssist();
           try { localStorage.setItem('vlib.cam', id); } catch (e) { }
           var label = o.select && o.select.selectedOptions[0] ? o.select.selectedOptions[0].textContent : '';
-          status('Đang quét' + (label ? ' bằng ' + label : '') + '. Đưa mã vào giữa khung.', 'ok');
+          status(touch ? 'Đang quét. Đưa mã vào giữa khung.' : 'Đang quét' + (label ? ' bằng ' + label : '') + '. Đưa mã vào giữa khung.', 'ok');
           watchDark();
         });
     }
     /* Máy chủ hỗ trợ: cứ ~1,2 giây gửi 1 khung hình gốc (tối đa 1600px) lên /admin/scan/decode,
        nơi ZXing bản Java phóng to, làm nét, quét từng vùng (giống xử lý bằng OpenCV). Đọc tốt mã vạch
        bìa sách trên webcam laptop, thứ mà bộ quét JavaScript trong trình duyệt hay bỏ sót. */
-    var lastT = null, lastAt = 0;
+    var lastT = null, lastAt = 0, lastRej = null, lastRejAt = 0;
+    // Quét trúng mã không dùng ở đây (vd. nhãn BK khi đang thêm đầu sách): báo rõ thay vì im lặng, tối đa 1 lần / 4 giây / mã
+    function reject(t) {
+      var now = Date.now();
+      if (t === lastRej && now - lastRejAt < 4000) return;
+      lastRej = t; lastRejAt = now;
+      if (o.onReject) o.onReject(t);
+    }
+    // Khung ngắm tự vẽ, nằm giữa phần video đang hiển thị (lớp phủ CSS, không phụ thuộc kích thước video gốc)
+    function guide() {
+      if (o.guide === false) return;   // trang đã có khung riêng (quầy mượn trả)
+      var host = document.getElementById(o.el);
+      if (!host || !host.parentNode || host.parentNode.querySelector('.scan-guide')) return;
+      var g = document.createElement('div');
+      g.className = 'scan-guide' + (o.guide === 'square' ? ' square' : '');
+      g.innerHTML = '<i></i><i></i><i></i><i></i>';
+      host.parentNode.appendChild(g);
+    }
+    // Phần khung hình thực sự nhìn thấy khi video bị cắt bằng object-fit: cover
+    function visible(v) {
+      var cw = v.clientWidth || v.videoWidth, ch = v.clientHeight || v.videoHeight;
+      var k = Math.max(cw / v.videoWidth, ch / v.videoHeight);
+      var w = Math.min(v.videoWidth, cw / k), h = Math.min(v.videoHeight, ch / k);
+      return { x: (v.videoWidth - w) / 2, y: (v.videoHeight - h) / 2, w: w, h: h };
+    }
     // once: dừng sau mã đầu tiên (form thêm sách). Không once (quầy mượn/trả): quét liên tục,
     // riêng kết quả từ máy chủ bỏ qua mã trùng trong 3 giây.
     function emit(t, fromServer) {
@@ -378,9 +406,10 @@
       assist = setInterval(function () {
         var v = document.querySelector('#' + o.el + ' video');
         if (!running || done || busy || !v || !v.videoWidth || document.hidden) return;
-        var k = Math.min(1, 1600 / v.videoWidth), c = document.createElement('canvas');
-        c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
-        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        // Chỉ gửi phần đang nhìn thấy trên màn hình: máy chủ tìm mã đúng chỗ người dùng đưa vào khung
+        var r = visible(v), k = Math.min(1, 1600 / r.w), c = document.createElement('canvas');
+        c.width = Math.round(r.w * k); c.height = Math.round(r.h * k);
+        c.getContext('2d').drawImage(v, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height);
         busy = true;
         c.toBlob(function (blob) {
           if (!blob) { busy = false; return; }
@@ -389,6 +418,7 @@
             .then(function (j) {
               var t = best(j.codes || [], o.accept);
               if (t && running) emit(t, true);
+              else if (!t && running && o.accept && (j.codes || []).length) reject(j.codes[0].text);
             })
             .catch(function () { })
             .then(function () { busy = false; });

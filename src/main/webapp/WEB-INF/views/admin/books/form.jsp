@@ -157,7 +157,7 @@
     <div class="scanner live" style="aspect-ratio:4/3"><div id="isbnReader"></div></div>
     <select class="select" id="scanIsbnCam" hidden aria-label="Chọn camera"></select>
     <p class="small" id="scanIsbnStatus" style="margin:0">Đang mở camera...</p>
-    <p class="tiny muted" style="margin:0">Đưa mã vạch ở bìa sau vào giữa khung, cách webcam 15–25 cm, đủ sáng. Không quét được thì gõ dãy số dưới vạch vào ô ISBN.</p>
+    <p class="tiny muted" style="margin:0">Đưa mã vạch ở bìa sau vào giữa khung, cách camera 10–25 cm, đủ sáng; điện thoại thì giữ máy song song với bìa sách. Không quét được thì gõ dãy số dưới vạch vào ô ISBN.</p>
   </div>
 </dialog>
 <%@ include file="/WEB-INF/views/common/scripts.jspf" %>
@@ -176,9 +176,16 @@
     var scan = VLib.scanCam({
       el: 'isbnReader', select: document.getElementById('scanIsbnCam'),
       formats: F ? [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128] : undefined,
-      box: function (w, h) { return { width: Math.floor(w * 0.85), height: Math.floor(h * 0.45) }; },
       status: function (t, kind) { st.textContent = t; st.style.color = kind === 'error' ? 'var(--red)' : ''; },
       server: true, once: true,
+      onReject: function (t) {
+        var c = String(t).toUpperCase();
+        var why = /^BK/.test(c) ? 'Đây là nhãn bản sao ' + c + ' của thư viện (dán trên sách đã nhập).'
+          : /^DG/.test(c) ? 'Đây là thẻ độc giả ' + c + '.'
+          : /^https?:/i.test(t) ? 'Đây là mã QR quảng cáo in trên bìa.' : 'Mã “' + t + '” không phải ISBN / mã vạch sách.';
+        st.textContent = why + ' Hãy đưa mã vạch EAN (dãy 13 số dưới vạch, ở bìa sau) vào khung.';
+        st.style.color = 'var(--amber-ink, #9a6200)';
+      },
       // Chỉ nhận ISBN / mã vạch sách; bỏ qua QR quảng cáo in trên bìa (link nhà xuất bản)
       accept: function (t) { return /^(\d{8}|\d{9}[\dXx]|\d{12,13})$/.test(String(t).replace(/[\s-]/g, '')); },
       onCode: function (text) {

@@ -6,7 +6,7 @@
 | `python e2e.py` | Chức năng qua HTTP trên máy chủ thật: đăng nhập, phân quyền, CSRF, XSS, SQL Injection, sách, bản sao, độc giả, mượn/trả, phí, đặt trước, email, báo cáo, nhật ký, cài đặt, tác giả, nhà xuất bản, đánh giá, ảnh bìa, thông tin chi tiết độc giả / nhân viên, phân quyền nhật ký email, phiên đăng nhập, trang Đặt trước, phân trang mọi danh sách, trợ lý AI | 162 |
 | `python ui.py` | Giao diện trong trình duyệt Chromium: màn hình quét QR, form, hộp thoại thu phí, lỗi JavaScript, màn hình điện thoại | 8 |
 
-Kết quả chạy ngày 22/12/2026: 188/188 ca HTTP ở `/vlib` (3 ca AI bỏ qua khi chưa có khóa; ứng dụng chạy với `VLIB_SEPAY_API_KEY=test-sepay-key` để kiểm thử webhook SePay), 6/6 ca giao diện đạt, 64/64 test JUnit đạt, 36 lỗi phát hiện và đã sửa. Chi tiết trong bảng "VLib Test Case & Kết quả kiểm thử".
+Kết quả chạy ngày 25/12/2026: 190/190 ca HTTP ở `/vlib` (3 ca AI bỏ qua khi chưa có khóa; ứng dụng chạy với `VLIB_SEPAY_API_KEY=test-sepay-key` để kiểm thử webhook SePay), 6/6 ca giao diện đạt, 64/64 test JUnit đạt, 36 lỗi phát hiện và đã sửa. Chi tiết trong bảng "VLib Test Case & Kết quả kiểm thử".
 
 ## Chạy e2e.py và ui.py
 

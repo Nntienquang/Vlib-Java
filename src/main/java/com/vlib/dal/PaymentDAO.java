@@ -165,9 +165,27 @@ public class PaymentDAO extends DBContext {
     }
 
     public List<BankTransaction> recentTransactions(int limit) {
+        return transactions(limit, 0);
+    }
+
+    /** Giao dịch SePay báo về theo trang (mới nhất trước): COUNT(*) lấy tổng, LIMIT ? OFFSET ? lấy một trang. */
+    public com.vlib.model.PageResult<BankTransaction> pageTransactions(int page, int size) {
+        long total;
+        try (PreparedStatement st = connection.prepareStatement("SELECT COUNT(*) FROM bank_transactions");
+             ResultSet rs = st.executeQuery()) {
+            rs.next();
+            total = rs.getLong(1);
+        } catch (SQLException e) {
+            throw new DataException(e);
+        }
+        return new com.vlib.model.PageResult<>(transactions(size, com.vlib.model.PageResult.offset(page, size)), page, size, total);
+    }
+
+    private List<BankTransaction> transactions(int limit, int offset) {
         List<BankTransaction> out = new ArrayList<>();
-        try (PreparedStatement st = connection.prepareStatement("SELECT * FROM bank_transactions ORDER BY id DESC LIMIT ?")) {
+        try (PreparedStatement st = connection.prepareStatement("SELECT * FROM bank_transactions ORDER BY id DESC LIMIT ? OFFSET ?")) {
             st.setInt(1, limit);
+            st.setInt(2, offset);
             try (ResultSet rs = st.executeQuery()) {
                 while (rs.next()) {
                     BankTransaction t = new BankTransaction();

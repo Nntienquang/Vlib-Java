@@ -19,6 +19,15 @@
     </div>
   </div>
 
+  <c:set var="readyN" value="${0}" />
+  <c:forEach items="${reservations}" var="r"><c:if test="${r.status == 'READY'}"><c:set var="readyN" value="${readyN + 1}" /></c:if></c:forEach>
+  <c:if test="${readyN > 0}">
+    <a class="alert alert-success" href="#reservations" style="margin-bottom:16px;text-decoration:none">
+      <i data-lucide="package-check"></i>
+      <span><b>${readyN} cuốn đang được giữ cho bạn.</b> Mang thẻ (mã ${reader.code}) đến quầy để nhận trước hạn ghi bên dưới.</span>
+    </a>
+  </c:if>
+
   <div class="account-hero">
     <div class="stack">
       <div class="kpis">
@@ -105,23 +114,23 @@
           <span class="small" style="opacity:.8">Hạn thẻ ${reader.expiryDate}</span>
         </div>
       </div>
-      <div class="panel">
-        <div class="panel-head"><h2 class="h3">Đặt trước</h2></div>
+      <div class="panel" id="reservations">
+        <div class="panel-head"><h2 class="h3">Đăng ký mượn &amp; đặt trước</h2></div>
         <div class="panel-body stack">
-          <c:if test="${empty reservations}"><p class="muted small">Chưa đặt trước cuốn nào.</p></c:if>
+          <c:if test="${empty reservations}"><p class="muted small">Chưa có yêu cầu nào. Mở một cuốn sách và bấm <b>Đăng ký mượn</b> để thư viện giữ sách cho bạn.</p></c:if>
           <c:forEach items="${reservations}" var="r">
             <div class="row">
               <div class="cover mini${not empty r.book.coverUrl ? ' has-img' : ''}" style="--h:${r.book.hue};width:36px${not empty r.book.coverUrl ? ';--img:url('.concat(ctx).concat('/covers/').concat(r.book.coverUrl).concat(')') : ''}" data-v="${r.book.v}"></div>
               <div class="grow">
                 <div class="small strong"><c:out value="${r.book.title}"/></div>
-                <div class="tiny muted">Đặt ngày ${r.createdDate}<c:if test="${r.status == 'READY'}">, giữ đến hết ${settings.reserveHoldDays} ngày kể từ ${r.readyDate}</c:if></div>
+                <div class="tiny muted"><c:choose><c:when test="${r.status == 'READY'}">Đến quầy nhận trước hết ngày <b>${r.holdUntil(settings.reserveHoldDays)}</b> · kệ <span class="mono">${fn:escapeXml(r.book.shelf)}</span></c:when><c:otherwise>Đặt ngày ${r.createdDate}, chờ có sách trả về</c:otherwise></c:choose></div>
               </div>
               <c:choose>
-                <c:when test="${r.status == 'READY'}"><span class="badge badge-success">Đến nhận</span></c:when>
+                <c:when test="${r.status == 'READY'}"><span class="badge badge-success">Đang giữ</span></c:when>
                 <c:otherwise><span class="badge badge-info">Thứ ${r.position}</span></c:otherwise>
               </c:choose>
               <form action="${ctx}/account/reservations/${r.id}/cancel" method="post">
-                <button class="btn btn-ghost btn-icon btn-sm" type="submit" title="Hủy đặt trước" aria-label="Hủy đặt trước" data-confirm="Hủy đặt trước cuốn này?"><i data-lucide="x"></i></button>
+                <button class="btn btn-ghost btn-icon btn-sm" type="submit" title="Hủy yêu cầu" aria-label="Hủy yêu cầu" data-confirm="Hủy yêu cầu mượn / đặt trước cuốn này?"><i data-lucide="x"></i></button>
               </form>
             </div>
           </c:forEach>
@@ -166,19 +175,22 @@
     <%@ include file="/WEB-INF/views/common/pagination.jspf" %>
   </div>
 
-  <c:if test="${not empty payments}">
-    <div class="panel mt-24">
-      <div class="panel-head"><h2 class="h3">Lịch sử nộp phí</h2><c:if test="${paymentCount > 10}"><span class="small muted">10 / ${paymentCount} lần gần nhất</span></c:if></div>
+  <c:if test="${payPg.total > 0}">
+    <div class="panel mt-24" id="payments">
+      <div class="panel-head"><h2 class="h3">Lịch sử nộp phí</h2><span class="small muted">${payPg.total} lần</span></div>
       <div class="table-wrap mt-16">
         <table class="table">
           <thead><tr><th>Thời gian</th><th>Sách</th><th>Nội dung</th><th class="num">Số tiền</th></tr></thead>
           <tbody>
-            <c:forEach items="${payments}" var="p">
+            <c:forEach items="${payPg.items}" var="p">
               <tr><td class="mono small">${p.paidAtText}</td><td class="small"><c:out value="${p.bookTitle}"/></td><td class="small"><c:out value="${p.note}"/><div class="tiny muted">${p.methodLabel}</div></td><td class="num strong">${p.amountText}</td></tr>
             </c:forEach>
           </tbody>
         </table>
       </div>
+      <div style="padding:0 16px"><c:set var="pg" value="${payPg}" /><c:set var="pageBase" value="${payBase}" /><c:set var="pgParam" value="ppage" /><c:set var="pgSizeParam" value="psize" /><c:set var="pgHash" value="#payments" /><c:set var="pgNoSize" value="${true}" /><c:set var="pgLabel" value="lần nộp" />
+              <%@ include file="/WEB-INF/views/common/pagination.jspf" %>
+              <c:remove var="pg" scope="page" /><c:remove var="pageBase" scope="page" /><c:remove var="pgParam" scope="page" /><c:remove var="pgSizeParam" scope="page" /><c:remove var="pgHash" scope="page" /><c:remove var="pgNoSize" scope="page" /><c:remove var="pgLabel" scope="page" /></div>
     </div>
   </c:if>
 

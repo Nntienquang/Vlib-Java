@@ -124,6 +124,10 @@ public class PaymentService {
         try (PaymentDAO dao = new PaymentDAO()) { return dao.search(status, q, page, size); }
     }
 
+    public com.vlib.model.PageResult<BankTransaction> pageTransactions(int page, int size) {
+        try (PaymentDAO dao = new PaymentDAO()) { return dao.pageTransactions(page, size); }
+    }
+
     public List<BankTransaction> recentTransactions(int limit) {
         try (PaymentDAO dao = new PaymentDAO()) { return dao.recentTransactions(limit); }
     }

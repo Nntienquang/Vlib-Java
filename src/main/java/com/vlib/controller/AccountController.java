@@ -24,7 +24,8 @@ public class AccountController {
 
     @GetMapping("/account")
     public String account(HttpSession session, @org.springframework.web.bind.annotation.RequestParam(required = false) Integer page,
-                          @org.springframework.web.bind.annotation.RequestParam(required = false) Integer size, Model model) {
+                          @org.springframework.web.bind.annotation.RequestParam(required = false) Integer size,
+                          @org.springframework.web.bind.annotation.RequestParam(required = false) Integer ppage, Model model) {
         SessionUser u = (SessionUser) session.getAttribute("user");
         if (u.getReaderId() == null) return "redirect:/admin"; // thủ thư/quản trị không có thẻ độc giả
         long id = u.getReaderId();
@@ -32,14 +33,14 @@ public class AccountController {
         model.addAttribute("activeLoans", lib.activeLoansOf(id));
         model.addAttribute("pg", com.vlib.model.PageResult.slice(lib.historyOf(id), com.vlib.model.PageResult.safePage(page),
                 com.vlib.model.PageResult.safeSize(size, 10)));
-        model.addAttribute("pageBase", "/account?");
+        model.addAttribute("pageBase", Paging.base("/account", "ppage", ppage));
         model.addAttribute("reservations", lib.reservationsOf(id));
         // 5 yêu cầu đặt trước đã kết thúc gần nhất (đã nhận / hủy / hết hạn giữ)
         model.addAttribute("closedReservations", lib.pageReservations("", "", id, 1, 20).getItems().stream()
                 .filter(x -> !x.isActive()).limit(5).toList());
-        java.util.List<com.vlib.model.FinePayment> pays = lib.paymentsOf(id);
-        model.addAttribute("payments", pays.subList(0, Math.min(10, pays.size())));
-        model.addAttribute("paymentCount", pays.size());
+        // Lịch sử nộp phí: bảng phân trang thứ hai (tham số ppage), giữ nguyên trang lịch sử mượn
+        model.addAttribute("payPg", com.vlib.model.PageResult.slice(lib.paymentsOf(id), com.vlib.model.PageResult.safePage(ppage), 10));
+        model.addAttribute("payBase", Paging.base("/account", "page", page, "size", size));
         model.addAttribute("unpaid", lib.loansOf(id).stream().filter(l -> l.getFineOwed() > 0).toList());
         model.addAttribute("recommended", lib.recommend(id, 4));
         return "account/index";

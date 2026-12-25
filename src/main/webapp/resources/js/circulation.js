@@ -72,6 +72,16 @@
         '<div class="grow"><div class="strong small">' + VLib.esc(r.name) + '</div>' +
         '<div class="tiny muted mono">' + VLib.esc(r.code) + ', ' + VLib.esc(r.type) + '</div></div>' +
         '<span class="badge ' + (r.remaining > 0 ? 'badge-success' : 'badge-danger') + '">Được mượn thêm ' + r.remaining + '</span>';
+      // Sách đang giữ cho độc giả (đăng ký mượn trực tuyến): nhắc thủ thư lấy đúng cuốn
+      if (r.holds && r.holds.length) {
+        slot.innerHTML += '<div class="hold-list">' + '<div class="tiny strong">Đang giữ cho bạn đọc này (' + r.holds.length + ')</div>' +
+          r.holds.map(function (h) {
+            var added = h.copy && state.items.some(function (it) { return it.code === h.copy; });
+            return '<div class="hold-row"><div class="tiny grow"><i data-lucide="package-check"></i> ' + VLib.esc(h.title) + ' · kệ <span class="mono">' + VLib.esc(h.shelf || '') + '</span>' +
+              (h.copy ? ' · <span class="mono">' + VLib.esc(h.copy) + '</span>' : '') + ' · hạn ' + VLib.esc(h.until) + '</div>' +
+              (h.copy && !added ? '<button class="btn btn-sm" type="button" data-hold="' + VLib.esc(h.copy) + '">Thêm vào phiếu</button>' : (added ? '<span class="tiny strong">Đã thêm</span>' : '')) + '</div>';
+          }).join('') + '</div>';
+      }
     } else {
       slot.classList.remove('filled');
       slot.innerHTML =
@@ -117,6 +127,11 @@
 
   function reset() { state.reader = null; state.items = []; render(); codeInput.focus(); }
   $('resetTicket').addEventListener('click', reset);
+  // Sách đang giữ cho độc giả: bấm để thêm đúng bản BK đã giữ vào phiếu, khỏi phải tìm và quét nhãn
+  $('readerSlot').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-hold]');
+    if (b) handleCode(b.getAttribute('data-hold'));
+  });
 
   /* ---------- Đổi chế độ Mượn / Trả ---------- */
   document.querySelectorAll('#modeTabs [data-mode]').forEach(function (btn) {
@@ -214,7 +229,7 @@
     server: true,
     el: 'reader', select: $('camSelect'),
     formats: F ? [F.QR_CODE, F.CODE_128, F.EAN_13, F.EAN_8, F.CODE_39, F.UPC_A] : undefined,
-    box: function (w, h) { var s = Math.floor(Math.min(w, h) * 0.6); return { width: Math.min(Math.floor(w * 0.85), Math.floor(s * 1.6)), height: s }; },
+    guide: false,   // trang đã có khung ngắm .scan-frame
     status: function (t, kind) {
       $('camStatus').textContent = t;
       $('camStatus').style.color = kind === 'error' ? '#ff8a8a' : '';

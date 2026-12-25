@@ -71,7 +71,13 @@ public class CatalogController {
         }
         try {
             var r = lib.reserve(id, u.getReaderId());
-            ra.addFlashAttribute("toast", "Đã đặt trước. Bạn đứng thứ " + r.getPosition() + " trong hàng chờ, sẽ có email khi sách về.");
+            if (com.vlib.model.Reservation.READY.equals(r.getStatus())) {
+                ra.addFlashAttribute("toast", "Đã giữ sách cho bạn. Mang thẻ đến quầy nhận trước hết ngày "
+                        + r.holdUntil(lib.getSettings().getReserveHoldDays()) + ". Xem ở Sách của tôi.");
+                ra.addFlashAttribute("toastType", "success");
+            } else {
+                ra.addFlashAttribute("toast", "Đã đặt trước. Bạn đứng thứ " + r.getPosition() + " trong hàng chờ, sẽ có email khi sách về.");
+            }
         } catch (IllegalStateException e) {
             ra.addFlashAttribute("toast", e.getMessage());
             ra.addFlashAttribute("toastType", "error");

@@ -49,6 +49,19 @@ public class CirculationApiController {
             rd.put("hue", r.getHue());
             rd.put("type", r.getType());
             rd.put("remaining", lib.getSettings().getMaxBooks() - r.getActiveLoans());
+            // Sách đang giữ cho độc giả này (đăng ký mượn / đặt trước đã sẵn sàng): thủ thư lấy đúng cuốn ở kệ
+            List<Map<String, Object>> holds = new java.util.ArrayList<>();
+            for (com.vlib.model.Reservation x : lib.reservationsOf(r.getId())) {
+                if (!com.vlib.model.Reservation.READY.equals(x.getStatus())) continue;
+                Map<String, Object> h = new LinkedHashMap<>();
+                h.put("title", x.getBook().getTitle());
+                h.put("shelf", x.getBook().getShelf());
+                h.put("until", x.holdUntil(lib.getSettings().getReserveHoldDays()));
+                lib.copiesOf(x.getBook().getId()).stream().filter(c -> java.util.Objects.equals(c.getHoldForReaderId(), r.getId()))
+                        .findFirst().ifPresent(c -> h.put("copy", c.getCode()));
+                holds.add(h);
+            }
+            rd.put("holds", holds);
             res.put("reader", rd);
             return res;
         }

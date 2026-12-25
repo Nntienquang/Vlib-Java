@@ -50,16 +50,29 @@
 
       <div class="row wrap">
         <c:choose>
+          <c:when test="${not empty user && user.staff}">
+            <a class="btn btn-primary btn-lg" href="${ctx}/admin/circulation"><i data-lucide="scan-line"></i>Cho mượn tại quầy</a>
+            <span class="small muted" style="max-width:340px">${book.availableCopies} cuốn sẵn sàng ở kệ <b class="mono">${fn:escapeXml(book.shelf)}</b>.</span>
+          </c:when>
+          <c:when test="${not empty myReservation && myReservation.status == 'READY'}">
+            <span class="btn btn-soft" aria-disabled="true"><i data-lucide="bookmark-check"></i>Đang giữ cho bạn đến hết ${myReservation.holdUntil(settings.reserveHoldDays)}</span>
+            <a class="btn" href="${ctx}/account#reservations"><i data-lucide="library"></i>Xem ở Sách của tôi</a>
+          </c:when>
           <c:when test="${not empty myReservation}">
             <span class="btn btn-soft" aria-disabled="true"><i data-lucide="bookmark-check"></i>Bạn đang ở vị trí ${myReservation.position} trong hàng chờ</span>
+            <a class="btn" href="${ctx}/account#reservations"><i data-lucide="library"></i>Xem ở Sách của tôi</a>
           </c:when>
           <c:when test="${book.availableCopies > 0}">
-            <a class="btn btn-primary btn-lg" href="#copies"><i data-lucide="map-pin"></i>Đến kệ ${fn:escapeXml(book.shelf)} để mượn</a>
+            <form action="${ctx}/books/${book.id}/reserve" method="post">
+              <button class="btn btn-primary btn-lg" type="submit"><i data-lucide="book-up"></i>Đăng ký mượn</button>
+            </form>
+            <span class="small muted" style="max-width:340px">Thư viện giữ 1 cuốn cho bạn ${settings.reserveHoldDays} ngày, mang thẻ đến quầy để nhận. Hoặc tự lấy ở kệ <b class="mono">${fn:escapeXml(book.shelf)}</b>.</span>
           </c:when>
           <c:otherwise>
             <form action="${ctx}/books/${book.id}/reserve" method="post">
               <button class="btn btn-primary btn-lg" type="submit"><i data-lucide="bookmark-plus"></i>Đặt trước sách này</button>
             </form>
+            <span class="small muted" style="max-width:340px">Hết sách trên kệ. Khi có người trả, sách được giữ cho bạn và bạn nhận email.</span>
           </c:otherwise>
         </c:choose>
         <span class="small muted">ISBN <span class="mono">${book.isbn}</span><c:if test="${not empty book.barcode}"> · Mã vạch <span class="mono">${book.barcode}</span></c:if></span>

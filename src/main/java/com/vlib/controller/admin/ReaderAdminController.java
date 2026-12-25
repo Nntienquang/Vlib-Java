@@ -62,7 +62,7 @@ public class ReaderAdminController {
     /** Hồ sơ độc giả (US-21): đang mượn, lịch sử, phí, đặt trước. */
     @GetMapping("/{id}")
     public String detail(@PathVariable long id, @RequestParam(required = false) Integer page,
-                         @RequestParam(required = false) Integer size, Model model) {
+                         @RequestParam(required = false) Integer size, @RequestParam(required = false) Integer ppage, Model model) {
         Reader r = lib.reader(id);
         if (r == null) return "redirect:/admin/readers";
         List<Loan> all = lib.loansOf(id);
@@ -73,11 +73,10 @@ public class ReaderAdminController {
         model.addAttribute("activeLoans", lib.activeLoansOf(id));
         model.addAttribute("pg", com.vlib.model.PageResult.slice(history, com.vlib.model.PageResult.safePage(page),
                 com.vlib.model.PageResult.safeSize(size, 10)));
-        model.addAttribute("pageBase", "/admin/readers/" + id + "?");
+        model.addAttribute("pageBase", com.vlib.controller.Paging.base("/admin/readers/" + id, "ppage", ppage));
         model.addAttribute("reservations", lib.reservationsOf(id));
-        java.util.List<com.vlib.model.FinePayment> pays = lib.paymentsOf(id);
-        model.addAttribute("payments", pays.subList(0, Math.min(10, pays.size())));
-        model.addAttribute("paymentCount", pays.size());
+        model.addAttribute("payPg", com.vlib.model.PageResult.slice(lib.paymentsOf(id), com.vlib.model.PageResult.safePage(ppage), 10));
+        model.addAttribute("payBase", com.vlib.controller.Paging.base("/admin/readers/" + id, "page", page, "size", size));
         model.addAttribute("canBorrow", lib.canBorrow(r));
         model.addAttribute("faculties", Reader.FACULTIES);
         return "admin/readers/detail";

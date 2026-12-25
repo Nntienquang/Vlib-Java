@@ -729,3 +729,27 @@ dialog.modal[open] { animation: pop .25s var(--ease); }
 .lookup-hits { display: grid; gap: 6px; margin-top: 8px; }
 .lookup-hit { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface, #fff); cursor: pointer; font: inherit; color: inherit; }
 .lookup-hit:hover { border-color: var(--primary); }
+
+/* Quầy mượn trả: danh sách sách đang giữ cho độc giả vừa quét thẻ */
+.reader-slot.filled { flex-wrap: wrap; }
+.hold-list { flex-basis: 100%; margin-top: 8px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--green-soft); color: var(--green-ink); display: grid; gap: 4px; }
+.hold-list svg { display: inline-block; width: 13px; height: 13px; vertical-align: -2px; }
+.hold-row { display: flex; align-items: center; gap: 8px; }
+.hold-row .btn { flex: none; }
+
+/* Khung ngắm tự vẽ trên video camera (thay khung tô của html5-qrcode, vốn lệch khi video bị cắt trên điện thoại) */
+.scan-guide { position: absolute; z-index: 2; left: 8%; right: 8%; top: 27%; bottom: 27%; pointer-events: none;
+  box-shadow: 0 0 0 100vmax rgba(10, 14, 30, .38); border-radius: 10px; }
+.scan-guide.square { left: 50%; right: auto; width: min(62%, 62vh); aspect-ratio: 1; top: 50%; bottom: auto; transform: translate(-50%, -50%); }
+.scan-guide i { position: absolute; width: 26px; height: 26px; border: 4px solid #fff; }
+.scan-guide i:nth-child(1) { left: -2px; top: -2px; border-right: 0; border-bottom: 0; border-top-left-radius: 10px; }
+.scan-guide i:nth-child(2) { right: -2px; top: -2px; border-left: 0; border-bottom: 0; border-top-right-radius: 10px; }
+.scan-guide i:nth-child(3) { left: -2px; bottom: -2px; border-right: 0; border-top: 0; border-bottom-left-radius: 10px; }
+.scan-guide i:nth-child(4) { right: -2px; bottom: -2px; border-left: 0; border-top: 0; border-bottom-right-radius: 10px; }
+.scanner { overflow: hidden; }
+.scanner #reader__scan_region img, .scanner #isbnReader__scan_region img { display: none !important; }
+@media (max-width: 640px) {
+  /* Điện thoại dọc: khung quét cao hơn cho dễ ngắm, mã vạch vẫn nằm ngang trong khung */
+  .scanner[style*="aspect-ratio:4/3"] { aspect-ratio: 1 / 1 !important; }
+  .scan-guide { top: 32%; bottom: 32%; left: 6%; right: 6%; }
+}

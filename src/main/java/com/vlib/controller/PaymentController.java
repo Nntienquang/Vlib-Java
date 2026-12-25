@@ -84,13 +84,16 @@ public class PaymentController {
 
     @GetMapping("/admin/payments")
     public String list(@RequestParam(defaultValue = "PENDING") String status, @RequestParam(defaultValue = "") String q,
-                       @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size, Model model) {
+                       @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size,
+                       @RequestParam(required = false) Integer tpage, Model model) {
         PageResult<PaymentRequest> pg = payments.search(status, q, PageResult.safePage(page), PageResult.safeSize(size, 20));
         model.addAttribute("pg", pg);
         model.addAttribute("status", status);
         model.addAttribute("q", q);
-        model.addAttribute("pageBase", "/admin/payments?status=" + status + "&q=" + java.net.URLEncoder.encode(q, java.nio.charset.StandardCharsets.UTF_8) + "&");
-        model.addAttribute("transactions", payments.recentTransactions(20));
+        model.addAttribute("pageBase", com.vlib.controller.Paging.base("/admin/payments", "status", status, "q", q, "tpage", tpage));
+        // Bảng thứ hai: giao dịch ngân hàng SePay báo về, phân trang riêng bằng tham số tpage
+        model.addAttribute("txPg", payments.pageTransactions(PageResult.safePage(tpage), 10));
+        model.addAttribute("txBase", com.vlib.controller.Paging.base("/admin/payments", "status", status, "q", q, "page", page, "size", size));
         model.addAttribute("autoConfirm", payments.isAutoConfirm());
         model.addAttribute("bankReady", lib.getSettings().isBankReady());
         model.addAttribute("nav", "payments");
